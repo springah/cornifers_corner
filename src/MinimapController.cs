@@ -30,6 +30,7 @@ namespace CornifersCorner
 
         private PlayMakerFSM inventory;
         private FsmBool inventoryOpen;
+        private PlayMakerFSM quickMap;
         private GameObject hudObject;
         private PlayMakerFSM hudSlide;
 
@@ -272,7 +273,10 @@ namespace CornifersCorner
             if (GameMapOpen()) return "game map open";
             if (HudAway()) return "game has put its HUD away";
             if (gm.gameState == GameState.PLAYING && !gm.IsInSceneTransition) FindRoom(gm);
-            return room == null ? "scene has no place on the map" : null;
+            if (room == null) return "scene has no place on the map";
+            // The game's quick map says "No Map" here, so do not give more away than it does.
+            if (room.Area.MapBool != null && !gm.playerData.GetBool(room.Area.MapBool)) return "area map not owned";
+            return null;
         }
 
         private bool InventoryOpen(GameManager gm)
@@ -297,9 +301,36 @@ namespace CornifersCorner
             return hudSlide != null && hudSlide.ActiveStateName == "Out";
         }
 
-        /// <summary>The game switches area objects on only while the quick map or the world map is up.</summary>
+        /// <summary>
+        /// The game switches area objects on while the quick map or the world map is up. The quick map
+        /// can also be up without any area, with its "No Map" message, so ask its state machine too.
+        /// </summary>
         private bool GameMapOpen()
         {
+            if (quickMap == null)
+            {
+                Transform found = GameCameras.instance.hudCamera.transform.Find("Quick Map");
+                if (found != null) quickMap = PlayMakerFSM.FindFsmOnGameObject(found.gameObject, "Quick Map");
+            }
+            if (quickMap != null)
+            {
+                switch (quickMap.ActiveStateName)
+                {
+                    case null:
+                    case "":
+                    case "Globalise":
+                    case "Init":
+                    case "Idle":
+                    case "Reset Override":
+                    case "Check State":
+                    case "Pin On":
+                    case "Pin Off":
+                    case "Close": // it rests here after it was closed
+                        break;
+                    default:
+                        return true;
+                }
+            }
             foreach (MapReplica.Area area in map.Areas)
                 if (area.Source.activeSelf) return true;
             return false;
