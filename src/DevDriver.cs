@@ -126,6 +126,8 @@ namespace CornifersCorner
             pd.placedMarkers_b.AddRange(new[] { new Vector3(3f, -9.6f), new Vector3(-2.7f, 5.2f) });
             pd.placedMarkers_r.AddRange(new[] { new Vector3(4f, -9.6f), new Vector3(-0.6f, 5.9f) });
             pd.placedMarkers_y.AddRange(new[] { new Vector3(5f, -9.6f), new Vector3(-3.2f, 6.6f) });
+            pd.soulLimited = true; // shows the shade marker
+            pd.shadeMapPos = new Vector3(2f, -7.6f, 0f);
             pd.placedMarkers_w.AddRange(new[] { new Vector3(5.4f, -8.4f), new Vector3(0.1f, 4.7f) });
         }
 
@@ -144,6 +146,7 @@ namespace CornifersCorner
         private static void CompareMarkers(bool gameMapOpen)
         {
             int all = 0, shown = 0, wrong = 0;
+            var frames = new List<string>();
             foreach (MapReplica.MarkerSet set in Minimap.Map.Markers)
             {
                 List<Vector3> placed = PlayerData.instance.GetVariable<List<Vector3>>(set.Placed);
@@ -154,13 +157,68 @@ namespace CornifersCorner
                     Vector2 at = gameMapOpen ? set.Source[i].transform.localPosition : on ? placed[i] : Vector3.zero;
                     GameObject copy = set.Copies[i];
                     if (on) shown++;
+                    // Both play the same glint, but not in step, so the frame of the moment may differ.
+                    if (on) frames.Add(set.Source[i].GetComponent<SpriteRenderer>().sprite.name + " / " + copy.GetComponentInChildren<SpriteRenderer>().sprite.name);
                     if (on != copy.activeInHierarchy
                         || on && (((Vector2)copy.transform.localPosition - at).magnitude > 0.001f
-                            || copy.GetComponentInChildren<SpriteRenderer>().sprite != set.Source[i].GetComponent<SpriteRenderer>().sprite))
+                            || copy.GetComponentInChildren<Animator>().runtimeAnimatorController != set.Source[i].GetComponent<Animator>().runtimeAnimatorController))
                     { wrong++; Log($"marker differs: {set.Placed} {i} game={on} {at:F2} ours={copy.activeInHierarchy} {(Vector2)copy.transform.localPosition:F2}"); }
                 }
             }
             Log($"compared {all} player markers ({shown} placed) with the {(gameMapOpen ? "open game map" : "save data")}, {wrong} differences");
+            Log("marker frames, game / ours: " + string.Join(", ", frames));
+        }
+
+        /// <summary>
+        /// Does a pin stay on its spot when it is drawn smaller? Takes the middle of every picture, in
+        /// map units, from the game's own object and from ours at several sizes.
+        /// </summary>
+        private static void CheckPinCentres()
+        {
+            const float tolerance = 0.005f; // map units; about a quarter of a pixel at the default zoom
+            Transform map = GameManager.instance.gameMap.transform;
+            var pairs = new List<(string name, Transform theirs, Transform ours)>();
+            foreach (MapReplica.Area area in Minimap.Map.Areas)
+            {
+                foreach (MapReplica.Room room in area.Rooms)
+                    foreach (MapReplica.Pin pin in room.Pins)
+                        pairs.Add((room.Scene + "/" + pin.Source.name, pin.Source.transform, pin.Renderer.transform));
+                foreach (MapReplica.GrubMarker grub in area.Grubs) pairs.Add(("grub " + grub.Scene, grub.Source.transform, grub.Copy.transform));
+            }
+            foreach (MapReplica.MarkerSet set in Minimap.Map.Markers)
+                for (int i = 0; i < set.Copies.Length; i++)
+                    pairs.Add((set.Placed + " " + i, set.Source[i].transform, set.Copies[i].transform.GetChild(0)));
+            foreach (SpriteRenderer part in GameManager.instance.gameMap.GetComponent<GameMap>().shadeMarker.GetComponentsInChildren<SpriteRenderer>(true))
+                pairs.Add(("shade " + part.name, part.transform, Minimap.Map.Shade.GetComponentsInChildren<SpriteRenderer>(true).First(r => r.name == part.name).transform));
+
+            int offCentre = 0;
+            float furthest = 0f;
+            foreach (var pair in pairs)
+            {
+                Vector2 centre = pair.theirs.GetComponent<SpriteRenderer>().sprite.bounds.center;
+                Vector2 offset = map.InverseTransformVector(pair.theirs.TransformVector(centre));
+                furthest = Mathf.Max(furthest, offset.magnitude);
+                if (offset.magnitude > tolerance) { offCentre++; Log($"off centre: {pair.name} {pair.theirs.GetComponent<SpriteRenderer>().sprite.name} by {offset:F4}"); }
+            }
+            Log($"checked the pictures of {pairs.Count} pins and markers: {offCentre} off centre, furthest {furthest:F5} map units");
+
+            foreach (float size in new[] { 1f, 0.7f, 0.5f })
+            {
+                Minimap.Map.Refresh(PlayerData.instance, true, 1f, size);
+                int seen = 0, moved = 0;
+                float most = 0f;
+                foreach (var pair in pairs)
+                {
+                    // Pins of rooms that are not shown keep their first size; own markers that are not placed have no spot.
+                    if (!pair.ours.gameObject.activeInHierarchy || !pair.theirs.gameObject.activeInHierarchy) continue;
+                    Vector2 theirs = map.InverseTransformPoint(pair.theirs.TransformPoint(pair.theirs.GetComponent<SpriteRenderer>().sprite.bounds.center));
+                    Vector2 ours = pair.ours.TransformPoint(pair.ours.GetComponent<SpriteRenderer>().sprite.bounds.center);
+                    seen++;
+                    most = Mathf.Max(most, (ours - theirs).magnitude);
+                    if ((ours - theirs).magnitude > tolerance) { moved++; Log($"moved at {size:P0}: {pair.name} game {theirs:F4} ours {ours:F4}"); }
+                }
+                Log($"at {size:P0}: {seen} drawn pins and markers against the game's map, {moved} moved, largest distance {most:F5} map units");
+            }
         }
 
         /// <summary>Goes through a door the way the game does, so the map learns which door it was.</summary>
@@ -397,7 +455,12 @@ namespace CornifersCorner
             GameManager.instance.gameMap.GetComponent<GameMap>().WorldMap();
             yield return new WaitForSecondsRealtime(1f);
             CompareRooms();
-            CompareMarkers(true);
+            for (int i = 0; i < 4; i++)
+            {
+                CompareMarkers(true);
+                yield return new WaitForSecondsRealtime(0.4f);
+            }
+            CheckPinCentres();
             if (Env("CORNIFER_DEV_MARKERS") == "place") ChangeMarkers();
             GameManager.instance.inventoryFSM.SendEvent("INVENTORY CANCEL");
             yield return new WaitForSecondsRealtime(2f);

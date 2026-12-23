@@ -85,6 +85,8 @@ namespace CornifersCorner
         private GameObject shade;
         private readonly int layer;
 
+        internal GameObject Shade => shade;
+
         public MapReplica(GameMap source, int layer)
         {
             Source = source;

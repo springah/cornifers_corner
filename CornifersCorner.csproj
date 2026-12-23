@@ -38,6 +38,7 @@
   </ItemGroup>
 
   <ItemGroup Condition="'$(DevDriver)' == 'true'">
+    <Reference Include="UnityEngine.AnimationModule" HintPath="$(HollowKnightManaged)/UnityEngine.AnimationModule.dll" Private="false" />
     <Reference Include="UnityEngine.AudioModule" HintPath="$(HollowKnightManaged)/UnityEngine.AudioModule.dll" Private="false" />
     <Reference Include="UnityEngine.ScreenCaptureModule" HintPath="$(HollowKnightManaged)/UnityEngine.ScreenCaptureModule.dll" Private="false" />
   </ItemGroup>
