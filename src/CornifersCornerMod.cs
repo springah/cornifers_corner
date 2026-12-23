@@ -24,7 +24,7 @@ namespace CornifersCorner
             Instance = this;
         }
 
-        public override string GetVersion() => "0.2.0";
+        public override string GetVersion() => "0.2.1";
 
         public override void Initialize()
         {

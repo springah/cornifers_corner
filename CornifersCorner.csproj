@@ -8,7 +8,7 @@
     <LangVersion>10</LangVersion>
     <AssemblyName>CornifersCorner</AssemblyName>
     <RootNamespace>CornifersCorner</RootNamespace>
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
     <Company>springah</Company>
     <Copyright>Copyright 2026 springah</Copyright>
     <Description>An always-on minimap for Hollow Knight.</Description>

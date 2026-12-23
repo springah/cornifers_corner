@@ -13,7 +13,7 @@ It is centred on the knight and follows as you move.
   puts its HUD away or its HUD option is off, and in places that are not on the map (dreams, White
   Palace, Godhome).
 
-**Status:** early version, 0.2.0. Tested on one PC (Windows, Steam) with one late-game save. Parts
+**Status:** early version, 0.2.1. Tested on one PC (Windows, Steam) with one late-game save. Parts
 that save does not have (grub map, own markers, a shade, areas without a map) were tested by changing
 the loaded game in memory. Not tested: other platforms, a playthrough from the start, languages other
 than English, real key presses, and hiding during shops, conversations and cutscenes. Not tested with
@@ -55,8 +55,8 @@ In the game: Options, Mods, Cornifer's Corner Options.
 With "With Compass" and no charm, the map rests on the middle of the current room, so it does not
 give your position away.
 
-Names keep about the same size on screen at every zoom. When the map is drawn very small (far zoom or
-a small panel), only area names are shown and the names of places inside an area are left out.
+All names are drawn at one small size, which stays about the same on screen at every zoom. The names of
+whole areas, which look larger on the game's map, are brought down to the size of the place names.
 
 The show / hide key works only where the minimap can be seen. If you have bound a game action to the
 same key, both will happen; pick another key or None.
