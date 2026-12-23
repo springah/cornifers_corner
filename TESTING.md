@@ -76,8 +76,9 @@ To update later, do the same with the newer zip and replace the files.
 - `M` on the keyboard hides it and shows it again.
 - The settings are under Options, Mods, Cornifer's Corner Options.
 
-It shows only what the game's own map would show. With no map bought yet, there is no minimap, and
-rooms you have not mapped are missing. It is also meant to be hidden in menus, while paused, while
+It shows only what the game's own map would show. With no map bought yet, there is no minimap; in an
+area whose map you do not own it is hidden too; and rooms you have not mapped are missing. Grub pins
+need the grub map from the game. It is also meant to be hidden in menus, while paused, while
 the inventory or the big map is open, and in places that are not on the map (dreams, White Palace,
 Godhome). The [README](README.md) says what is and is not shown.
 
