@@ -80,6 +80,8 @@ namespace CornifersCorner
             if (way.Length == 2) yield return UseDoor(way[0], way[1]);
             if (Env("CORNIFER_DEV_NAMES") != "") yield return TryNames();
             if (Env("CORNIFER_DEV_PINS") != "") yield return TryPins();
+            if (Env("CORNIFER_DEV_UNOWNED") != "") yield return TryUnowned();
+            if (Env("CORNIFER_DEV_BREAK") != "") yield return BreakMap();
             if (Env("CORNIFER_DEV_RELOAD") != "") yield return Reload();
             if (Env("CORNIFER_DEV_MENU") != "") yield return TryMenu();
 
@@ -221,6 +223,60 @@ namespace CornifersCorner
             settings.AreaNames = true;
         }
 
+        /// <summary>Greenpath without its map, then without any map, each with the quick map opened; in memory only.</summary>
+        private IEnumerator TryUnowned()
+        {
+            PlayerData pd = PlayerData.instance;
+            PlayMakerFSM quick = Resources.FindObjectsOfTypeAll<PlayMakerFSM>()
+                .First(f => f.FsmName == "Quick Map" && f.gameObject.scene.IsValid());
+            yield return Visit("Fungus1_01:left1");
+            foreach (string step in new[] { "owned", "no_greenpath", "no_maps" })
+            {
+                if (step != "owned") pd.mapGreenpath = false;
+                if (step == "no_maps")
+                {
+                    pd.hasMap = pd.mapAbyss = pd.mapCity = pd.mapCliffs = pd.mapCrossroads = pd.mapMines = pd.mapDeepnest = pd.mapFogCanyon = false;
+                    pd.mapFungalWastes = pd.mapOutskirts = pd.mapRoyalGardens = pd.mapRestingGrounds = pd.mapWaterways = pd.mapDirtmouth = false;
+                }
+                yield return new WaitForSecondsRealtime(1f);
+                Log(step + ": " + (Minimap.HiddenBecause ?? "shown"));
+                yield return Shot("unowned_" + step);
+                quick.SendEvent("OPEN QUICK MAP");
+                yield return new WaitForSecondsRealtime(1.2f);
+                Log($"{step}, quick map in state {quick.ActiveStateName}: {Minimap.HiddenBecause ?? "shown"} alpha {Minimap.Alpha:F2}");
+                yield return Shot("unowned_" + step + "_quickmap");
+                quick.SendEvent("CLOSE QUICK MAP");
+                yield return new WaitForSecondsRealtime(1f);
+                Log($"{step}, quick map closed, state {quick.ActiveStateName}: {Minimap.HiddenBecause ?? "shown"}");
+            }
+            // This save owns them all.
+            pd.hasMap = pd.mapAbyss = pd.mapCity = pd.mapCliffs = pd.mapCrossroads = pd.mapMines = pd.mapDeepnest = pd.mapFogCanyon = true;
+            pd.mapFungalWastes = pd.mapOutskirts = pd.mapRoyalGardens = pd.mapRestingGrounds = pd.mapWaterways = pd.mapGreenpath = pd.mapDirtmouth = true;
+            yield return new WaitForSecondsRealtime(1f);
+        }
+
+        /// <summary>The HUD option, the key's effect on the menu, and a map object that falls apart.</summary>
+        private IEnumerator BreakMap()
+        {
+            HudGlobalHide.IsHidden = true;
+            yield return new WaitForSecondsRealtime(0.5f);
+            Log("HUD option off: " + (Minimap.HiddenBecause ?? "shown"));
+            HudGlobalHide.IsHidden = false;
+
+            var option = ModHooks.BuiltModMenuScreens[CornifersCornerMod.Instance].GetComponentsInChildren<MenuSetting>(true)[0];
+            for (int i = 0; i < 2; i++)
+            {
+                Minimap.Toggle();
+                yield return new WaitForSecondsRealtime(0.5f);
+                Log($"toggled: enabled {CornifersCornerMod.Instance.Settings.Enabled}, menu option at {option.optionList.selectedOptionIndex}, minimap {Minimap.HiddenBecause ?? "shown"}");
+            }
+
+            DestroyImmediate(GameManager.instance.gameMap.GetComponent<GameMap>().areaCliffs);
+            yield return new WaitForSecondsRealtime(1f);
+            Log($"after an area of the game's map was destroyed: {Minimap.HiddenBecause ?? "shown"} alpha {Minimap.Alpha:F2}");
+            yield return Shot("broken");
+        }
+
         private IEnumerator TryPins()
         {
             Settings settings = CornifersCornerMod.Instance.Settings;
@@ -290,7 +346,14 @@ namespace CornifersCorner
                 Visualization = GameManager.SceneLoadVisualizations.Default,
                 AlwaysUnloadUnusedAssets = false,
             });
-            yield return new WaitForSecondsRealtime(1f);
+            float lowest = 1f, from0 = Time.realtimeSinceStartup;
+            while (GameManager.instance.gameState == GameState.PLAYING && Time.realtimeSinceStartup < from0 + 5f) yield return null;
+            while (GameManager.instance.gameState != GameState.PLAYING && Time.realtimeSinceStartup < from0 + 60f)
+            {
+                lowest = Mathf.Min(lowest, Minimap.Alpha);
+                yield return null;
+            }
+            Log($"room change took {Time.realtimeSinceStartup - from0:F1} s, panel went down to {lowest:F2}");
             yield return WaitForPlay();
             yield return new WaitForSecondsRealtime(1.5f);
             Report();
@@ -415,7 +478,7 @@ namespace CornifersCorner
             PlayMakerFSM hud = GameCameras.instance.hudCanvas.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Slide Out");
             Log($"scene {gm.sceneName} zone {gm.GetCurrentMapZone()} state {gm.gameState} knight {(hero == null ? Vector3.zero : hero.transform.position):F1}"
                 + $" size {gm.sceneWidth}x{gm.sceneHeight} inRoom {map?.inRoom} door {map?.doorScene} hud {hud?.ActiveStateName}"
-                + $" | minimap {Minimap.HiddenBecause ?? "shown"} room {Minimap.Room?.Scene} at {Minimap.Room?.MapPosition:F2} size {Minimap.Room?.Size:F2} marker {Minimap.Map?.MarkerPosition:F3}");
+                + $" | minimap {Minimap.HiddenBecause ?? "shown"} alpha {Minimap.Alpha:F2} room {Minimap.Room?.Scene} at {Minimap.Room?.MapPosition:F2} size {Minimap.Room?.Size:F2} marker {Minimap.Map?.MarkerPosition:F3}");
         }
 
         private static IEnumerator WaitForPlay()

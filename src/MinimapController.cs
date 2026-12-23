@@ -14,7 +14,9 @@ namespace CornifersCorner
         private const float Aspect = 4f / 3f;
         private const float RefreshInterval = 1f;
         private const float FadeSpeed = 6f;
-        private const float Margin = 0.03f; // of the screen height
+        private const float Margin = 0.03f; // of the height of the game's picture
+        private const float LoadingGrace = 0.5f; // seconds before the panel fades during a room change
+        private const string SwitchedOff = "switched off";
 
         private Settings settings;
         private MapReplica map;
@@ -27,6 +29,8 @@ namespace CornifersCorner
         private KeyCode toggleKey;
         private float nextRefresh;
         private bool wasShown;
+        private float lastPlaying;
+        private float pictureHeight;
 
         private PlayMakerFSM inventory;
         private FsmBool inventoryOpen;
@@ -41,6 +45,7 @@ namespace CornifersCorner
         private MapReplica.Room room;
 
         internal string HiddenBecause { get; private set; } = "starting";
+        internal float Alpha => group.alpha;
         internal MapReplica Map => map;
         internal MapReplica.Room Room => room;
 
@@ -146,13 +151,13 @@ namespace CornifersCorner
 
         private void Layout()
         {
-            int height = Mathf.RoundToInt(Screen.height * Mathf.Clamp(settings.SizePercent, 10, 60) / 100f);
-            int width = Mathf.RoundToInt(height * Aspect);
-            float line = Mathf.Max(1f, Mathf.Round(Screen.height / 720f));
-
             // On very wide or narrow windows the game leaves bars; stay inside its picture.
             Rect picture = GameCameras.instance != null ? GameCameras.instance.hudCamera.rect : new Rect(0, 0, 1, 1);
-            float margin = Screen.height * Margin;
+            pictureHeight = Screen.height * picture.height;
+            int height = Mathf.RoundToInt(pictureHeight * Mathf.Clamp(settings.SizePercent, 10, 60) / 100f);
+            int width = Mathf.RoundToInt(height * Aspect);
+            float line = Mathf.Max(1f, Mathf.Round(pictureHeight / 720f));
+            float margin = pictureHeight * Margin;
             panel.sizeDelta = new Vector2(width, height);
             panel.anchoredPosition = new Vector2(
                 -(1f - picture.xMax) * Screen.width - margin,
@@ -238,7 +243,9 @@ namespace CornifersCorner
                 return;
             }
 
-            if (toggleKey != KeyCode.None && gm.gameState == GameState.PLAYING && Input.GetKeyDown(toggleKey)) Toggle();
+            // Only where the panel is on screen, or would be if it were switched on.
+            bool usable = HiddenBecause == null || HiddenBecause == SwitchedOff;
+            if (usable && toggleKey != KeyCode.None && gm.gameState == GameState.PLAYING && Input.GetKeyDown(toggleKey)) Toggle();
 
             HiddenBecause = WhyHidden(gm);
             bool show = HiddenBecause == null;
@@ -256,7 +263,10 @@ namespace CornifersCorner
             }
             wasShown = show;
 
-            float target = show ? Mathf.Clamp(settings.OpacityPercent, 5, 100) / 100f : 0f;
+            // A quick step through a door keeps the panel; a longer black screen does not.
+            if (gm.gameState == GameState.PLAYING) lastPlaying = Time.unscaledTime;
+            bool black = Time.unscaledTime - lastPlaying > LoadingGrace;
+            float target = show && !black ? Mathf.Clamp(settings.OpacityPercent, 5, 100) / 100f : 0f;
             // Going away is instant, so the panel never lies over a menu; coming back is a short fade.
             group.alpha = show ? Mathf.MoveTowards(group.alpha, target, Time.unscaledDeltaTime * FadeSpeed) : 0f;
             view.enabled = show;
@@ -276,15 +286,20 @@ namespace CornifersCorner
             if (PlainText) return 1f;
 #endif
             float pixelsPerUnit = texture.height / (view.orthographicSize * 2f);
-            return Mathf.Clamp(Screen.height * 0.28f / BaseViewHeight / pixelsPerUnit, 0.6f, 2f);
+            return Mathf.Clamp(pictureHeight * 0.28f / BaseViewHeight / pixelsPerUnit, 0.6f, 2f);
         }
 
-        internal void Toggle() => settings.Enabled = !settings.Enabled;
+        internal void Toggle()
+        {
+            settings.Enabled = !settings.Enabled;
+            // The menu reads its values only when it is built, so tell it.
+            if (ModHooks.BuiltModMenuScreens.TryGetValue(CornifersCornerMod.Instance, out MenuScreen screen) && screen != null)
+                foreach (MenuSetting option in screen.GetComponentsInChildren<MenuSetting>(true)) option.RefreshValueFromGameSettings();
+        }
 
         /// <summary>Null when the minimap should be on screen, otherwise the reason it is not.</summary>
         private string WhyHidden(GameManager gm)
         {
-            if (!settings.Enabled) return "switched off";
             switch (gm.gameState)
             {
                 case GameState.PLAYING:
@@ -311,12 +326,13 @@ namespace CornifersCorner
             if (InGameCutsceneInfo.IsInCutscene) return "cutscene";
             if (InventoryOpen(gm)) return "inventory open";
             if (GameMapOpen()) return "game map open";
+            if (HudGlobalHide.IsHidden) return "HUD switched off in the game's options";
             if (HudAway()) return "game has put its HUD away";
             if (gm.gameState == GameState.PLAYING && !gm.IsInSceneTransition) FindRoom(gm);
             if (room == null) return "scene has no place on the map";
             // The game's quick map says "No Map" here, so do not give more away than it does.
             if (room.Area.MapBool != null && !gm.playerData.GetBool(room.Area.MapBool)) return "area map not owned";
-            return null;
+            return settings.Enabled ? null : SwitchedOff;
         }
 
         private bool InventoryOpen(GameManager gm)
@@ -333,7 +349,7 @@ namespace CornifersCorner
         private bool HudAway()
         {
             GameObject hud = GameCameras.instance.hudCanvas;
-            if (hud != hudObject)
+            if (hud != hudObject || hudSlide == null)
             {
                 hudObject = hud;
                 hudSlide = hud == null ? null : PlayMakerFSM.FindFsmOnGameObject(hud, "Slide Out");
