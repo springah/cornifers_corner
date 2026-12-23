@@ -12,7 +12,7 @@ using UnityEngine;
 namespace CornifersCorner
 {
     /// <summary>
-    /// Unattended test run, only created when CORNIFER_DEV is set. Loads save slot 4 (never another
+    /// Unattended test run, only in development builds and only when CORNIFER_DEV is 1. Loads save slot 4 (never another
     /// one), takes screenshots, logs what it sees and quits the game.
     /// </summary>
     internal class DevDriver : MonoBehaviour

@@ -20,6 +20,9 @@
     <PathMap>$(MSBuildProjectDirectory)=/src</PathMap>
     <GenerateDependencyFile>false</GenerateDependencyFile>
     <HollowKnightManaged Condition="'$(HollowKnightManaged)' == '' and '$(HOLLOW_KNIGHT_MANAGED)' != ''">$(HOLLOW_KNIGHT_MANAGED)</HollowKnightManaged>
+    <!-- The unattended test driver is for development only and is not part of a Release build. -->
+    <DevDriver Condition="'$(DevDriver)' == '' and '$(Configuration)' != 'Release'">true</DevDriver>
+    <DefineConstants Condition="'$(DevDriver)' == 'true'">$(DefineConstants);CORNIFER_DEV</DefineConstants>
     <InstallMod Condition="'$(InstallMod)' == ''">true</InstallMod>
   </PropertyGroup>
 
@@ -29,11 +32,18 @@
     <Reference Include="TeamCherry.TK2D" HintPath="$(HollowKnightManaged)/TeamCherry.TK2D.dll" Private="false" />
     <Reference Include="UnityEngine" HintPath="$(HollowKnightManaged)/UnityEngine.dll" Private="false" />
     <Reference Include="UnityEngine.CoreModule" HintPath="$(HollowKnightManaged)/UnityEngine.CoreModule.dll" Private="false" />
-    <Reference Include="UnityEngine.AudioModule" HintPath="$(HollowKnightManaged)/UnityEngine.AudioModule.dll" Private="false" />
     <Reference Include="UnityEngine.InputLegacyModule" HintPath="$(HollowKnightManaged)/UnityEngine.InputLegacyModule.dll" Private="false" />
-    <Reference Include="UnityEngine.ScreenCaptureModule" HintPath="$(HollowKnightManaged)/UnityEngine.ScreenCaptureModule.dll" Private="false" />
     <Reference Include="UnityEngine.UI" HintPath="$(HollowKnightManaged)/UnityEngine.UI.dll" Private="false" />
     <Reference Include="UnityEngine.UIModule" HintPath="$(HollowKnightManaged)/UnityEngine.UIModule.dll" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(DevDriver)' == 'true'">
+    <Reference Include="UnityEngine.AudioModule" HintPath="$(HollowKnightManaged)/UnityEngine.AudioModule.dll" Private="false" />
+    <Reference Include="UnityEngine.ScreenCaptureModule" HintPath="$(HollowKnightManaged)/UnityEngine.ScreenCaptureModule.dll" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(DevDriver)' != 'true'">
+    <Compile Remove="src/DevDriver.cs" />
   </ItemGroup>
 
   <Target Name="CheckManagedFolder" BeforeTargets="ResolveAssemblyReferences">

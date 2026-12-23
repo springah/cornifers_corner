@@ -33,12 +33,14 @@ namespace CornifersCorner
             Minimap = go.AddComponent<MinimapController>();
             Minimap.Init(Settings);
 
-            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CORNIFER_DEV")))
+#if CORNIFER_DEV
+            if (Environment.GetEnvironmentVariable("CORNIFER_DEV") == "1")
             {
                 var dev = new GameObject("CornifersCorner Dev");
                 UnityEngine.Object.DontDestroyOnLoad(dev);
                 dev.AddComponent<DevDriver>();
             }
+#endif
         }
 
         // ---- settings -------------------------------------------------------------------------

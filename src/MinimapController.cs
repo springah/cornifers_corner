@@ -262,7 +262,9 @@ namespace CornifersCorner
             view.enabled = show;
         }
 
-        internal bool PlainText; // test switch: names at the size they have on the map
+#if CORNIFER_DEV
+        internal bool PlainText; // names at the size they have on the map
+#endif
 
         /// <summary>
         /// Keeps names at about the size they have at the default settings, however far the map is
@@ -270,7 +272,9 @@ namespace CornifersCorner
         /// </summary>
         private float TextScale()
         {
+#if CORNIFER_DEV
             if (PlainText) return 1f;
+#endif
             float pixelsPerUnit = texture.height / (view.orthographicSize * 2f);
             return Mathf.Clamp(Screen.height * 0.28f / BaseViewHeight / pixelsPerUnit, 0.6f, 2f);
         }
