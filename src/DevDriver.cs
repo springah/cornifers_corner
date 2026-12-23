@@ -391,6 +391,12 @@ namespace CornifersCorner
             yield return Shot("menu_settings");
         }
 
+        /// <summary>For pictures: time for the HUD to slide in and the area title to go away.</summary>
+        private static IEnumerator Settle(float seconds)
+        {
+            if (Env("CORNIFER_DEV_PHOTO") != "") yield return new WaitForSecondsRealtime(seconds);
+        }
+
         /// <summary>Goes to "Scene:gate" and stands on a few of the scene's safe spots.</summary>
         private IEnumerator Visit(string stop)
         {
@@ -415,6 +421,7 @@ namespace CornifersCorner
             Log($"room change took {Time.realtimeSinceStartup - from0:F1} s, panel went down to {lowest:F2}");
             yield return WaitForPlay();
             yield return new WaitForSecondsRealtime(1.5f);
+            yield return Settle(8f);
             Report();
             yield return Shot(parts[0]);
             if (parts.Length < 3) yield break;
@@ -427,6 +434,7 @@ namespace CornifersCorner
             {
                 HeroController.instance.transform.position = spot;
                 yield return new WaitForSecondsRealtime(1.5f);
+                yield return Settle(3.5f);
                 Report();
                 yield return Shot(parts[0] + "_moved");
             }
