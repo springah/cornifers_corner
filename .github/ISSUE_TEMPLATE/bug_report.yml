@@ -1,0 +1,99 @@
+name: Bug report
+description: Something is wrong, missing or broken.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing. What you post here is public.
+        The guide is in [TESTING.md](https://github.com/springah/cornifers_corner/blob/main/TESTING.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: If you can make it happen again, say how.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where in the game?
+      description: The area, the room, and what you were doing.
+      placeholder: Greenpath, near the bench by the Stag Station, just after buying the map
+    validations:
+      required: true
+  - type: input
+    id: mod_version
+    attributes:
+      label: Mod version
+      description: Top left corner of the title screen, after "Cornifer's Corner".
+    validations:
+      required: true
+  - type: input
+    id: game_version
+    attributes:
+      label: Game version
+      description: Small print in the lower left of the title screen.
+      placeholder: 1.5.12620
+    validations:
+      required: true
+  - type: input
+    id: api_version
+    attributes:
+      label: Modding API version
+      description: Top left corner of the title screen, after "Modding API".
+      placeholder: 1.5.12620.0-78
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Windows
+        - Linux or Steam Deck
+        - macOS
+    validations:
+      required: true
+  - type: dropdown
+    id: store
+    attributes:
+      label: Store
+      options:
+        - Steam
+        - GOG
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: resolution
+    attributes:
+      label: Screen resolution
+      description: Also say if the game runs in a window.
+      placeholder: 2560x1440, full screen
+    validations:
+      required: true
+  - type: textarea
+    id: other_mods
+    attributes:
+      label: Other mods installed
+      description: The names in the top left corner of the title screen, or "none".
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: ModLog.txt
+      description: |
+        Drag the file into this box. It is in `%USERPROFILE%\AppData\LocalLow\Team Cherry\Hollow Knight`.
+        It starts again every time the game starts, so take it before you play again.
+    validations:
+      required: false
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot
+      description: Drag a picture into this box, if the problem can be seen.
+    validations:
+      required: false
