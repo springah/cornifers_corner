@@ -11,6 +11,7 @@ namespace CornifersCorner
         private static readonly int[] Sizes = { 20, 24, 28, 32, 36, 40, 45, 50 };
         private static readonly int[] Zooms = { 50, 65, 80, 100, 125, 150, 200 };
         private static readonly int[] Opacities = { 30, 40, 50, 60, 70, 80, 90, 100 };
+        private static readonly int[] PinSizes = { 50, 60, 70, 80, 90, 100 };
         private static readonly string[] Keys = { "None", "M", "N", "B", "V", "G", "H", "F6", "F7", "F8" };
 
         internal static CornifersCornerMod Instance { get; private set; }
@@ -61,6 +62,8 @@ namespace CornifersCorner
                 () => Nearest(Opacities, Settings.OpacityPercent), i => Settings.OpacityPercent = Opacities[i]),
             Choice("Area Names", "Show the names the game's own map shows", new[] { "Off", "On" },
                 () => Settings.AreaNames ? 1 : 0, i => Settings.AreaNames = i == 1),
+            Choice("Pin Size", "Pins and markers, against their size on the game's map", Percent(PinSizes),
+                () => Nearest(PinSizes, Settings.PinPercent), i => Settings.PinPercent = PinSizes[i]),
             Choice("Knight Marker", "Whether the marker needs the Wayward Compass charm", new[] { "Always", "With Compass" },
                 () => Settings.MarkerNeedsCompass ? 1 : 0, i => Settings.MarkerNeedsCompass = i == 1),
             Choice("Show / Hide Key", "Keyboard key that switches the minimap on and off", Keys,

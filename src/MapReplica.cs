@@ -114,7 +114,7 @@ namespace CornifersCorner
             AddMarkers(source.mapMarkersWhite, "placedMarkers_w");
 
             marker = CopyIcon(source.compassIcon);
-            shade = CopyIcon(source.shadeMarker);
+            shade = InHolder(source.shadeMarker, Root.transform);
             Root.SetActive(true);
         }
 
@@ -186,15 +186,10 @@ namespace CornifersCorner
             var set = new MarkerSet { Placed = placed, Source = source, Copies = new GameObject[source.Length] };
             for (int i = 0; i < source.Length; i++)
             {
-                var holder = new GameObject(source[i].name) { layer = layer };
-                holder.transform.SetParent(group.transform, false);
-                holder.SetActive(false);
-                GameObject copy = CopyWhole(source[i], holder.transform);
-                copy.transform.localPosition = Vector3.zero;
+                GameObject holder = InHolder(source[i], group.transform);
                 // This part is how the map screen finds the marker under its cursor; a second one
                 // would get in the way of removing the real marker.
-                foreach (InvMarker target in copy.GetComponentsInChildren<InvMarker>(true)) Object.DestroyImmediate(target.gameObject);
-                copy.SetActive(true);
+                foreach (InvMarker target in holder.GetComponentsInChildren<InvMarker>(true)) Object.DestroyImmediate(target.gameObject);
                 set.Copies[i] = holder;
             }
             Markers.Add(set);
@@ -293,6 +288,22 @@ namespace CornifersCorner
             return copy;
         }
 
+        /// <summary>
+        /// Copies an animated object into an empty holder. Place and size are set on the holder, so
+        /// they do not get mixed up with what the animation does.
+        /// </summary>
+        private GameObject InHolder(GameObject source, Transform parent)
+        {
+            if (source == null) return null;
+            var holder = new GameObject(source.name) { layer = layer };
+            holder.transform.SetParent(parent, false);
+            holder.SetActive(false);
+            GameObject copy = CopyWhole(source, holder.transform);
+            copy.transform.localPosition = Vector3.zero;
+            copy.SetActive(true);
+            return holder;
+        }
+
         private GameObject CopyWhole(GameObject source, Transform parent)
         {
             GameObject copy = Object.Instantiate(source, parent, false);
@@ -322,7 +333,7 @@ namespace CornifersCorner
         /// Applies the game's own rules: which maps are owned, which rooms are drawn in, which pins were
         /// bought. False when a name was only just switched on and has no measured text yet.
         /// </summary>
-        public bool Refresh(PlayerData pd, bool areaNames, float textScale)
+        public bool Refresh(PlayerData pd, bool areaNames, float textScale, float pinScale)
         {
             mapped.Clear();
             foreach (string scene in pd.GetVariable<List<string>>("scenesMapped")) mapped.Add(scene);
@@ -343,7 +354,11 @@ namespace CornifersCorner
                     ScaleText(label, textScale);
                     if (label.Copy.activeInHierarchy && !VisibleText(label, out _)) measured = false;
                 }
-                foreach (GrubMarker grub in area.Grubs) grub.Copy.SetActive(grubMap && !GrubFreed(grub.Scene, freed));
+                foreach (GrubMarker grub in area.Grubs)
+                {
+                    grub.Copy.SetActive(grubMap && !GrubFreed(grub.Scene, freed));
+                    Resize(grub.Copy, grub.Source.transform.localScale, pinScale);
+                }
                 foreach (Room room in area.Rooms)
                 {
                     bool isMapped = all || mapped.Contains(room.Scene);
@@ -360,6 +375,7 @@ namespace CornifersCorner
                     foreach (Pin pin in room.Pins)
                     {
                         pin.Renderer.enabled = PinVisible(pin, pd);
+                        Resize(pin.Renderer.gameObject, pin.Source.transform.localScale, pinScale);
                         bool unpaid = pin.PaidBool != null && !pd.GetBool(pin.PaidBool);
                         pin.Renderer.color = unpaid ? Color.gray : Color.white;
                     }
@@ -374,6 +390,7 @@ namespace CornifersCorner
                     bool used = placed != null && i < placed.Count;
                     if (used) set.Copies[i].transform.localPosition = placed[i];
                     set.Copies[i].SetActive(used);
+                    Resize(set.Copies[i], Vector3.one, pinScale);
                 }
             }
 
@@ -381,8 +398,15 @@ namespace CornifersCorner
             {
                 shade.transform.localPosition = Source.shadeMarker.transform.localPosition;
                 shade.SetActive(pd.GetBool("soulLimited"));
+                Resize(shade, Vector3.one, pinScale);
             }
             return measured;
+        }
+
+        /// <summary>The art of all pins and markers is centred on its object, so they stay on their spot.</summary>
+        private static void Resize(GameObject pin, Vector3 full, float scale)
+        {
+            pin.transform.localScale = new Vector3(full.x * scale, full.y * scale, full.z);
         }
 
         /// <summary>Above this the map is so small that place names would cover it.</summary>

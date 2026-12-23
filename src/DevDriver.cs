@@ -79,6 +79,7 @@ namespace CornifersCorner
             string[] way = Env("CORNIFER_DEV_DOOR").Split(new[] { '>' }, 2);
             if (way.Length == 2) yield return UseDoor(way[0], way[1]);
             if (Env("CORNIFER_DEV_NAMES") != "") yield return TryNames();
+            if (Env("CORNIFER_DEV_PINS") != "") yield return TryPins();
             if (Env("CORNIFER_DEV_RELOAD") != "") yield return Reload();
             if (Env("CORNIFER_DEV_MENU") != "") yield return TryMenu();
 
@@ -220,6 +221,25 @@ namespace CornifersCorner
             settings.AreaNames = true;
         }
 
+        private IEnumerator TryPins()
+        {
+            Settings settings = CornifersCornerMod.Instance.Settings;
+            int zoom = settings.ZoomPercent, size = settings.PinPercent;
+            foreach (int z in new[] { 100, 50, 200 })
+                foreach (int s in new[] { 100, 80, 70, 60, 50 })
+                {
+                    if (z != 100 && s != 100 && s != 70 && s != 60) continue;
+                    settings.ZoomPercent = z;
+                    settings.PinPercent = s;
+                    Minimap.ApplySettings();
+                    yield return new WaitForSecondsRealtime(0.8f);
+                    yield return Shot($"pins{s}_zoom{z}");
+                }
+            settings.ZoomPercent = zoom;
+            settings.PinPercent = size;
+            Minimap.ApplySettings();
+        }
+
         /// <summary>Works every option through the menu's own handlers, then shows the settings screen.</summary>
         private IEnumerator TryMenu()
         {
@@ -237,7 +257,7 @@ namespace CornifersCorner
             Set(2, entries[2].Values.Length - 1);
             Set(3, 0);
             PlayerData.instance.SetBool("equippedCharm_2", false);
-            Set(5, 1);
+            Set(6, 1);
             yield return new WaitForSecondsRealtime(1.5f);
             Report();
             yield return Shot("small_near_faint_no_marker");
@@ -336,7 +356,7 @@ namespace CornifersCorner
         {
             GameMap map = GameManager.instance.gameMap.GetComponent<GameMap>();
             map.WorldMap();
-            Minimap.Map.Refresh(PlayerData.instance, true, 1f);
+            Minimap.Map.Refresh(PlayerData.instance, true, 1f, 1f);
             int rooms = 0, shown = 0, pins = 0, wrong = 0, labels = 0, labelsShown = 0, grubs = 0, grubsShown = 0;
             foreach (MapReplica.Area area in Minimap.Map.Areas)
             {

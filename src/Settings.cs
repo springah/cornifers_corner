@@ -15,6 +15,9 @@ namespace CornifersCorner
 
         public bool AreaNames = true;
 
+        /// <summary>Pins and markers against their size on the game's map; not the knight.</summary>
+        public int PinPercent = 70;
+
         /// <summary>Show the knight's marker only while Wayward Compass is equipped, like the game does.</summary>
         public bool MarkerNeedsCompass = false;
 

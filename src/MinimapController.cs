@@ -209,7 +209,8 @@ namespace CornifersCorner
             {
                 if (!wasShown || Time.unscaledTime >= nextRefresh)
                 {
-                    bool settled = map.Refresh(gm.playerData, settings.AreaNames, TextScale());
+                    bool settled = map.Refresh(gm.playerData, settings.AreaNames, TextScale(),
+                        Mathf.Clamp(settings.PinPercent, 25, 150) / 100f);
                     nextRefresh = Time.unscaledTime + (settled ? RefreshInterval : 0.05f);
                 }
                 Follow(gm);
