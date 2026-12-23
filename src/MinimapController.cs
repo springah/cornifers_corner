@@ -182,7 +182,45 @@ namespace CornifersCorner
 
         // ---- every frame ------------------------------------------------------------------------
 
+        private bool failed;
+        private int failedFor;
+
         private void LateUpdate()
+        {
+            GameManager gm = GameManager.UnsafeInstance;
+            int current = gm != null && gm.gameMap != null ? gm.gameMap.GetInstanceID() : 0;
+            if (failed)
+            {
+                if (current == 0 || current == failedFor) return;
+                failed = false;
+            }
+            try
+            {
+                Tick();
+            }
+            catch (Exception e)
+            {
+                // For example another mod taking the game's map apart. Go away quietly and try again
+                // with the next map object, which comes with the next loaded save.
+                failed = true;
+                failedFor = current;
+                CornifersCornerMod.Instance.LogError("Minimap switched off until a save is loaded again: " + e);
+                HiddenBecause = "failed";
+                TurnOff();
+                map?.Destroy();
+                map = null;
+                room = null;
+            }
+        }
+
+        private void TurnOff()
+        {
+            wasShown = false;
+            group.alpha = 0f;
+            view.enabled = false;
+        }
+
+        private void Tick()
         {
             // Quitting to the menu destroys the game's map, cameras and GameManager; let go of our copy too.
             if (map != null && !map.SourceAlive)
@@ -196,9 +234,7 @@ namespace CornifersCorner
             if (gm == null)
             {
                 HiddenBecause = "no game running";
-                wasShown = false;
-                group.alpha = 0f;
-                view.enabled = false;
+                TurnOff();
                 return;
             }
 

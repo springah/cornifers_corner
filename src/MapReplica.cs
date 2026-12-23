@@ -81,8 +81,8 @@ namespace CornifersCorner
         private readonly Dictionary<string, Area> areaByZone = new Dictionary<string, Area>();
         private readonly Dictionary<string, Room> roomByScene = new Dictionary<string, Room>();
         private readonly HashSet<string> mapped = new HashSet<string>();
-        private readonly GameObject marker;
-        private readonly GameObject shade;
+        private GameObject marker;
+        private GameObject shade;
         private readonly int layer;
 
         public MapReplica(GameMap source, int layer)
@@ -92,7 +92,20 @@ namespace CornifersCorner
             Root = new GameObject("CornifersCorner Map");
             Root.SetActive(false);
             Object.DontDestroyOnLoad(Root);
+            try
+            {
+                Build(source);
+            }
+            catch
+            {
+                Destroy();
+                throw;
+            }
+            Root.SetActive(true);
+        }
 
+        private void Build(GameMap source)
+        {
             AddArea(source.areaAncientBasin, "mapAbyss", "ABYSS");
             AddArea(source.areaCity, "mapCity", "CITY", "KINGS_STATION", "SOUL_SOCIETY", "LURIENS_TOWER");
             AddArea(source.areaCliffs, "mapCliffs", "CLIFFS");
@@ -115,7 +128,6 @@ namespace CornifersCorner
 
             marker = CopyIcon(source.compassIcon);
             shade = InHolder(source.shadeMarker, Root.transform);
-            Root.SetActive(true);
         }
 
         public bool SourceAlive => Source != null;
