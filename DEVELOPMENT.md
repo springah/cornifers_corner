@@ -71,3 +71,8 @@ Not tested:
   whole areas, which look larger on the game's map, are brought down to the size of the place names.
 - The show / hide key works only where the minimap can be seen. If a game action is bound to the same
   key, both will happen.
+
+## Game files
+
+This repository contains no game code and no game files, and should stay that way. The one picture from the
+game is `docs/screenshot.jpg`, for the README.

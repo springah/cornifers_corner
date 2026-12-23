@@ -12,7 +12,7 @@ A Hollow Knight mod that keeps a small map in the top right corner of the screen
 ## Requirements
 
 - Hollow Knight 1.5.12620
-- [Modding API](https://github.com/hk-modding/api/releases) v78 (`1.5.12620-78`, a pre-release)
+- [Modding API](https://github.com/hk-modding/api/releases) v78 (`1.5.12620-78`, a pre-release); no other mods needed
 
 ## Install
 
