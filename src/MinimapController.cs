@@ -46,6 +46,20 @@ namespace CornifersCorner
 
         internal string HiddenBecause { get; private set; } = "starting";
         internal float Alpha => group.alpha;
+#if CORNIFER_DEV
+        internal RenderTexture Texture => texture;
+
+        /// <summary>The panel in screen pixels, from the bottom left.</summary>
+        internal Rect PanelOnScreen
+        {
+            get
+            {
+                var corners = new Vector3[4];
+                panel.GetWorldCorners(corners);
+                return Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
+            }
+        }
+#endif
         internal MapReplica Map => map;
         internal MapReplica.Room Room => room;
 
@@ -159,9 +173,10 @@ namespace CornifersCorner
             float line = Mathf.Max(1f, Mathf.Round(pictureHeight / 720f));
             float margin = pictureHeight * Margin;
             panel.sizeDelta = new Vector2(width, height);
+            // On whole pixels, or the map is drawn slightly blurred.
             panel.anchoredPosition = new Vector2(
-                -(1f - picture.xMax) * Screen.width - margin,
-                -(1f - picture.yMax) * Screen.height - margin);
+                -Mathf.Round((1f - picture.xMax) * Screen.width + margin),
+                -Mathf.Round((1f - picture.yMax) * Screen.height + margin));
             edges[0].sizeDelta = edges[1].sizeDelta = new Vector2(0f, line);
             edges[2].sizeDelta = edges[3].sizeDelta = new Vector2(line, 0f);
 

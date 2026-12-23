@@ -36,7 +36,7 @@ In the game: Options, Mods, Cornifer's Corner Options.
 
 ## Status
 
-Early test build, 0.2.1, tried on one PC (Windows, Steam) with one late-game save.
+Early test build, 0.2.2, tried on one PC (Windows, Steam) with one late-game save.
 Dreamer pins, flame pins and the Dream Gate are not shown.
 
 Building it yourself and what has been tested: [DEVELOPMENT.md](DEVELOPMENT.md).
