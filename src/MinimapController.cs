@@ -182,8 +182,23 @@ namespace CornifersCorner
 
         private void LateUpdate()
         {
+            // Quitting to the menu destroys the game's map, cameras and GameManager; let go of our copy too.
+            if (map != null && !map.SourceAlive)
+            {
+                map.Destroy();
+                map = null;
+                room = null;
+            }
+
             GameManager gm = GameManager.UnsafeInstance;
-            if (gm == null) return;
+            if (gm == null)
+            {
+                HiddenBecause = "no game running";
+                wasShown = false;
+                group.alpha = 0f;
+                view.enabled = false;
+                return;
+            }
 
             if (toggleKey != KeyCode.None && gm.gameState == GameState.PLAYING && Input.GetKeyDown(toggleKey)) Toggle();
 
@@ -229,7 +244,7 @@ namespace CornifersCorner
             }
 
             if (gm.gameMap == null) return "no map object yet";
-            if (map == null || !map.SourceAlive || map.Source.gameObject != gm.gameMap)
+            if (map == null || map.Source.gameObject != gm.gameMap)
             {
                 map?.Destroy();
                 map = new MapReplica(gm.gameMap.GetComponent<GameMap>(), view.gameObject.layer);

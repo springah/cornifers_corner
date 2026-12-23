@@ -65,7 +65,8 @@ namespace CornifersCorner
             foreach (string stop in Env("CORNIFER_DEV_SCENES").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
                 yield return Visit(stop);
 
-            if (Env("CORNIFER_DEV_DOOR") != "") yield return UseDoor(Env("CORNIFER_DEV_DOOR"));
+            string[] way = Env("CORNIFER_DEV_DOOR").Split(new[] { '>' }, 2);
+            if (way.Length == 2) yield return UseDoor(way[0], way[1]);
             if (Env("CORNIFER_DEV_RELOAD") != "") yield return Reload();
             if (Env("CORNIFER_DEV_MENU") != "") yield return TryMenu();
 
@@ -84,7 +85,7 @@ namespace CornifersCorner
         }
 
         /// <summary>Goes through a door the way the game does, so the map learns which door it was.</summary>
-        private IEnumerator UseDoor(string name)
+        private IEnumerator UseDoor(string name, string target)
         {
             GameObject door = GameObject.Find(name);
             PlayMakerFSM control = null;
@@ -98,25 +99,24 @@ namespace CornifersCorner
             yield return new WaitForSecondsRealtime(1f);
             control.SetState(enter.Name);
             yield return new WaitForSecondsRealtime(0.5f);
-            var exit = door.GetComponent<TransitionPoint>();
-            yield return Visit(exit.targetScene + ":" + exit.entryPoint);
+            yield return Visit(target);
         }
 
         /// <summary>Back to the main menu without saving, then into the same slot again.</summary>
         private IEnumerator Reload()
         {
-            GameMap before = Minimap.Map.Source;
             StartCoroutine(GameManager.instance.ReturnToMainMenu(GameManager.ReturnToMainMenuSaveModes.DontSave));
             float until = Time.realtimeSinceStartup + 120f;
-            while (GameManager.instance.gameState != GameState.MAIN_MENU && Time.realtimeSinceStartup < until) yield return null;
+            // The game throws its GameManager away on the way to the menu and makes a new one.
+            while ((GameManager.UnsafeInstance == null || GameManager.UnsafeInstance.gameState != GameState.MAIN_MENU)
+                && Time.realtimeSinceStartup < until) yield return null;
             yield return new WaitForSecondsRealtime(3f);
-            Log("main menu, minimap " + (Minimap.HiddenBecause ?? "shown"));
+            Log($"main menu, minimap {Minimap.HiddenBecause ?? "shown"}, old copy gone: {Minimap.Map == null}");
             yield return Shot("menu_again");
             GameManager.instance.LoadGameFromUI(Slot);
             yield return new WaitForSecondsRealtime(3f);
             yield return WaitForPlay();
             yield return new WaitForSecondsRealtime(2f);
-            Log("map object replaced: " + (before != Minimap.Map.Source));
             Report();
             yield return Shot("play_again");
         }

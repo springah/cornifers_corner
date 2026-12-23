@@ -11,7 +11,8 @@ It is centred on the knight and follows as you move.
 
 **Status:** early version, 0.1.0. Tested on one PC (Windows, Steam) with one late-game save. Not
 tested: other platforms, other mods running at the same time, and a playthrough from the start.
-Area names, grub pins and the markers you place yourself are not shown.
+Area names, grub pins, dreamer pins, flame pins, the Dream Gate and the markers you place yourself
+are not shown.
 
 ## Requirements
 
@@ -65,7 +66,7 @@ Use a throwaway save in slot 4.
 | `CORNIFER_DEV_LIMIT` | seconds before it quits in any case (240) |
 | `CORNIFER_DEV_MAPS` | open the game's own maps and compare rooms, pins and compass |
 | `CORNIFER_DEV_SCENES` | `Scene:gate` list to visit; add `:m` to move around in the scene |
-| `CORNIFER_DEV_DOOR` | go through this door in the last scene |
+| `CORNIFER_DEV_DOOR` | `door>Scene:gate`: go through this door of the last scene |
 | `CORNIFER_DEV_RELOAD` | go to the main menu and load the slot again |
 | `CORNIFER_DEV_MENU` | show the settings screen and try every option |
 | `CORNIFER_DEV_STRIP` | forget half of the mapped rooms first, in memory only |
