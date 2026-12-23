@@ -258,21 +258,22 @@ namespace CornifersCorner
             yield return Shot("play_again");
         }
 
-        /// <summary>Area names at the far and near zooms, with and without the steady text size.</summary>
+        /// <summary>Area names at the far, usual and near zoom, here and in Greenpath, and switched off.</summary>
         private IEnumerator TryNames()
         {
             Settings settings = CornifersCornerMod.Instance.Settings;
             int zoom = settings.ZoomPercent;
-            foreach (int z in new[] { 50, 65, 80, 100, 200 })
-                foreach (bool plain in new[] { true, false })
+            for (int place = 0; place < 2; place++)
+            {
+                if (place == 1) yield return Visit("Fungus1_01:left1");
+                foreach (int z in new[] { 50, 100, 200 })
                 {
-                    if (plain && z != 50 && z != 200) continue;
                     settings.ZoomPercent = z;
-                    Minimap.PlainText = plain;
                     Minimap.ApplySettings();
-                    yield return new WaitForSecondsRealtime(1.5f);
-                    yield return Shot($"names_zoom{z}{(plain ? "_plain" : "")}");
+                    yield return new WaitForSecondsRealtime(1.2f);
+                    yield return Shot($"names_{GameManager.instance.sceneName}_zoom{z}");
                 }
+            }
             settings.ZoomPercent = zoom;
             settings.AreaNames = false;
             Minimap.ApplySettings();
@@ -482,7 +483,7 @@ namespace CornifersCorner
         {
             GameMap map = GameManager.instance.gameMap.GetComponent<GameMap>();
             map.WorldMap();
-            Minimap.Map.Refresh(PlayerData.instance, true, 1f, 1f);
+            Minimap.Map.Refresh(PlayerData.instance, true, 1f, 1f, evenNames: false);
             int rooms = 0, shown = 0, pins = 0, wrong = 0, labels = 0, labelsShown = 0, grubs = 0, grubsShown = 0;
             foreach (MapReplica.Area area in Minimap.Map.Areas)
             {
@@ -499,7 +500,7 @@ namespace CornifersCorner
                     Vector3 at = map.transform.InverseTransformPoint(label.Source.position), mine = label.Copy.transform.position;
                     if (theirs.text != ours.text || theirs.font != ours.font || theirs.color != ours.color || theirs.fontSize != ours.fontSize || ((Vector2)(at - mine)).magnitude > 0.01f)
                     { wrong++; Log($"label looks different: {theirs.text}/{ours.text} {theirs.font.name}/{ours.font.name} {theirs.color}/{ours.color} {theirs.fontSize}/{ours.fontSize} {at:F2}/{mine:F2}"); }
-                    Log($"label {ours.text.Replace("\n", " ")} at {mine:F2} size {ours.bounds.size:F2} in {label.Owner.name}");
+                    Log($"label {ours.text.Replace("\n", " ")} letters {MapReplica.LetterHeight(label):F3} font {ours.font.name} {ours.fontStyle} at {mine:F2} size {ours.bounds.size:F2} in {label.Owner.name}");
                 }
                 foreach (MapReplica.GrubMarker grub in area.Grubs)
                 {

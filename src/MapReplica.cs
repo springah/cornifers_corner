@@ -53,7 +53,6 @@ namespace CornifersCorner
             public Transform Owner; // the area or room it hangs under in the game's map
             public Transform Source;
             public GameObject Copy;
-            public bool IsPlace; // a place inside an area, not the area itself
             public string RequiredBool;
             public TextMeshPro Text;
         }
@@ -80,6 +79,7 @@ namespace CornifersCorner
 
         private readonly Dictionary<string, Area> areaByZone = new Dictionary<string, Area>();
         private readonly Dictionary<string, Room> roomByScene = new Dictionary<string, Room>();
+        private readonly List<float> heights = new List<float>();
         private readonly HashSet<string> mapped = new HashSet<string>();
         private GameObject marker;
         private GameObject shade;
@@ -182,7 +182,6 @@ namespace CornifersCorner
                     Owner = owner,
                     Source = source,
                     Copy = copy,
-                    IsPlace = source.GetComponent<DisplayOnWorldMapOnly>() == null,
                     RequiredBool = required,
                     Text = copy.GetComponent<TextMeshPro>(),
                 });
@@ -347,7 +346,7 @@ namespace CornifersCorner
         /// Applies the game's own rules: which maps are owned, which rooms are drawn in, which pins were
         /// bought. False when a name was only just switched on and has no measured text yet.
         /// </summary>
-        public bool Refresh(PlayerData pd, bool areaNames, float textScale, float pinScale)
+        public bool Refresh(PlayerData pd, bool areaNames, float textScale, float pinScale, bool evenNames = true)
         {
             mapped.Clear();
             foreach (string scene in pd.GetVariable<List<string>>("scenesMapped")) mapped.Add(scene);
@@ -357,15 +356,15 @@ namespace CornifersCorner
             var freed = pd.GetVariable<List<string>>("scenesGrubRescued");
 
             bool measured = true;
+            float usualHeight = UsualLetterHeight();
             foreach (Area area in Areas)
             {
                 bool owned = area.MapBool == null || pd.GetBool(area.MapBool);
                 area.Copy.SetActive(owned);
                 foreach (Label label in area.Labels)
                 {
-                    bool fits = !label.IsPlace || textScale <= MaxPlaceNameScale;
-                    label.Copy.SetActive(areaNames && fits && LabelOn(label, pd));
-                    ScaleText(label, textScale);
+                    label.Copy.SetActive(areaNames && LabelOn(label, pd));
+                    ScaleText(label, evenNames ? textScale * EvenScale(label, usualHeight) : textScale);
                     if (label.Copy.activeInHierarchy && !VisibleText(label, out _)) measured = false;
                 }
                 foreach (GrubMarker grub in area.Grubs)
@@ -423,8 +422,60 @@ namespace CornifersCorner
             pin.transform.localScale = new Vector3(full.x * scale, full.y * scale, full.z);
         }
 
-        /// <summary>Above this the map is so small that place names would cover it.</summary>
-        private const float MaxPlaceNameScale = 1.3f;
+        /// <summary>
+        /// Height of the letters a name is mostly made of, in map units, as the game's map has it. The
+        /// names of areas are set in small capitals, those of places in lower case; their first
+        /// letters are equally high, but the rest is not, and that is what makes area names look big.
+        /// </summary>
+        internal static float LetterHeight(Label label)
+        {
+            TextMeshPro text = label.Text;
+            FaceInfo face = text.font.fontInfo;
+            float letter = face.PointSize; // scripts without upper and lower case
+            if (HasLowerCase(text.text))
+            {
+                float capital = GlyphHeight(text.font, 'H', face.PointSize * 0.7f);
+                letter = (text.fontStyle & FontStyles.SmallCaps) != 0 ? capital * SmallCapitals
+                    : (text.fontStyle & FontStyles.UpperCase) != 0 ? capital
+                    : GlyphHeight(text.font, 'x', capital * 0.65f);
+            }
+            // The factor of 0.1 is how the text component turns font sizes into units.
+            float height = letter / face.PointSize * face.Scale * text.fontSize * 0.1f;
+            for (Transform t = label.Source; t != null && t.GetComponent<GameMap>() == null; t = t.parent) height *= t.localScale.y;
+            return height;
+        }
+
+        private const float SmallCapitals = 0.8f; // fixed in the text component
+
+        private static float GlyphHeight(TMP_FontAsset font, char letter, float otherwise)
+        {
+            return font.characterDictionary != null && font.characterDictionary.TryGetValue(letter, out TMP_Glyph glyph) ? glyph.height : otherwise;
+        }
+
+        private static bool HasLowerCase(string text)
+        {
+            foreach (char c in text)
+                if (char.IsLower(c)) return true;
+            return false;
+        }
+
+        /// <summary>The usual letter height; most names are those of places, so it is theirs.</summary>
+        private float UsualLetterHeight()
+        {
+            heights.Clear();
+            foreach (Area area in Areas)
+                foreach (Label label in area.Labels) heights.Add(LetterHeight(label));
+            if (heights.Count == 0) return 0f;
+            heights.Sort();
+            return heights[heights.Count / 2];
+        }
+
+        /// <summary>Brings the big names down to the usual size; never makes one bigger.</summary>
+        private static float EvenScale(Label label, float usual)
+        {
+            float own = LetterHeight(label);
+            return usual > 0f && own > usual ? usual / own : 1f;
+        }
 
         /// <summary>
         /// Scales a name around the middle of its text; the object's own origin is often far from it.
