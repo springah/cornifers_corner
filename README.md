@@ -10,7 +10,8 @@ It is centred on the knight and follows as you move.
   puts its HUD away, and in places that are not on the map (dreams, White Palace, Godhome).
 
 **Status:** early version, 0.1.0. Tested on one PC (Windows, Steam) with one late-game save. Not
-tested: other platforms, other mods running at the same time, and a playthrough from the start.
+tested: other platforms, other mods running at the same time, a playthrough from the start, the
+shade marker, and hiding during shops, conversations and cutscenes.
 Area names, grub pins, dreamer pins, flame pins, the Dream Gate and the markers you place yourself
 are not shown.
 
