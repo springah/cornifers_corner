@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -55,15 +55,130 @@ namespace CornifersCorner
             GameManager.instance.LoadGameFromUI(Slot);
             yield return WaitForPlay();
             yield return new WaitForSecondsRealtime(2f);
-            Log("in scene " + GameManager.instance.sceneName);
+            Report();
             yield return Shot("play");
 
             if (Env("CORNIFER_DEV_DUMP") != "") Dump();
+            if (Env("CORNIFER_DEV_MAPS") != "") yield return CompareWithGameMap();
+            foreach (string stop in Env("CORNIFER_DEV_SCENES").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+                yield return Visit(stop);
 
             Log("done, quitting");
             Application.Quit();
         }
 
+        /// <summary>Goes to "Scene:gate" and stands on a few of the scene's safe spots.</summary>
+        private IEnumerator Visit(string stop)
+        {
+            string[] parts = stop.Split(':');
+            Log("going to " + stop);
+            GameManager.instance.BeginSceneTransition(new GameManager.SceneLoadInfo
+            {
+                SceneName = parts[0],
+                EntryGateName = parts[1],
+                EntryDelay = 0f,
+                WaitForSceneTransitionCameraFade = true,
+                Visualization = GameManager.SceneLoadVisualizations.Default,
+                AlwaysUnloadUnusedAssets = false,
+            });
+            yield return new WaitForSecondsRealtime(1f);
+            yield return WaitForPlay();
+            yield return new WaitForSecondsRealtime(1.5f);
+            Report();
+            yield return Shot(parts[0]);
+            if (parts.Length < 3) yield break;
+
+            // Further apart first, so the marker has some way to go.
+            Vector3 from = HeroController.instance.transform.position;
+            var spots = FindObjectsByType<HazardRespawnMarker>(FindObjectsSortMode.None).Select(m => m.transform.position)
+                .OrderByDescending(p => (p - from).sqrMagnitude).Take(2).ToList();
+            foreach (Vector3 spot in spots)
+            {
+                HeroController.instance.transform.position = spot;
+                yield return new WaitForSecondsRealtime(1.5f);
+                Report();
+                yield return Shot(parts[0] + "_moved");
+            }
+        }
+
+        /// <summary>Opens the game's own maps from inside and checks our copy against them.</summary>
+        private IEnumerator CompareWithGameMap()
+        {
+            PlayerData.instance.SetBool("equippedCharm_2", true); // makes the game show its compass; not saved
+            PlayMakerFSM quick = Resources.FindObjectsOfTypeAll<PlayMakerFSM>()
+                .First(f => f.FsmName == "Quick Map" && f.gameObject.scene.IsValid());
+            Vector2 ours = Minimap.Map.MarkerPosition;
+            quick.SendEvent("OPEN QUICK MAP");
+            yield return new WaitForSecondsRealtime(1.5f);
+            GameMap map = GameManager.instance.gameMap.GetComponent<GameMap>();
+            Log($"compass: game {(Vector2)map.compassIcon.transform.localPosition:F3} shown={map.compassIcon.activeInHierarchy}, ours {ours:F3}");
+            Report();
+            yield return Shot("quickmap");
+            quick.SendEvent("CLOSE QUICK MAP");
+            yield return new WaitForSecondsRealtime(1f);
+            Report();
+
+            GameManager.instance.inventoryFSM.SendEvent("OPEN INVENTORY MAP");
+            yield return new WaitForSecondsRealtime(2.5f);
+            Report();
+            yield return Shot("worldmap");
+            CompareRooms();
+            GameManager.instance.inventoryFSM.SendEvent("INVENTORY CANCEL");
+            yield return new WaitForSecondsRealtime(2f);
+            Report();
+            yield return Shot("closed");
+
+            yield return GameManager.instance.PauseGameToggle();
+            yield return new WaitForSecondsRealtime(1f);
+            Report();
+            yield return Shot("paused");
+            yield return GameManager.instance.PauseGameToggle();
+            yield return new WaitForSecondsRealtime(1f);
+            Report();
+        }
+
+        /// <summary>With every area opened in the game's map, each room and pin must agree with ours.</summary>
+        private static void CompareRooms()
+        {
+            GameMap map = GameManager.instance.gameMap.GetComponent<GameMap>();
+            map.WorldMap();
+            Minimap.Map.Refresh(PlayerData.instance);
+            int rooms = 0, shown = 0, pins = 0, wrong = 0;
+            foreach (MapReplica.Area area in Minimap.Map.Areas)
+            {
+                if (area.Source.activeSelf != area.Copy.activeSelf) { wrong++; Log("area differs: " + area.Source.name); }
+                foreach (MapReplica.Room room in area.Rooms)
+                {
+                    rooms++;
+                    bool there = room.Source.activeInHierarchy;
+                    if (there) shown++;
+                    if (there != room.Copy.activeInHierarchy) { wrong++; Log($"room differs: {room.Scene} game={there}"); }
+                    if (!there || room.Renderer == null) continue;
+                    Sprite sprite = room.Source.GetComponent<SpriteRenderer>().sprite;
+                    if (sprite != room.Renderer.sprite) { wrong++; Log($"sprite differs: {room.Scene} game={sprite?.name} ours={room.Renderer.sprite?.name}"); }
+                    foreach (MapReplica.Pin pin in room.Pins)
+                    {
+                        pins++;
+                        bool pinned = pin.Source.activeInHierarchy && pin.Source.GetComponent<SpriteRenderer>().enabled;
+                        if (pinned != pin.Renderer.enabled) { wrong++; Log($"pin differs: {room.Scene}/{pin.Source.name} game={pinned}"); }
+                    }
+                }
+            }
+            Log($"compared {rooms} rooms ({shown} shown) and {pins} pins with the game's map, {wrong} differences");
+        }
+
+        private static MinimapController Minimap => CornifersCornerMod.Instance.Minimap;
+
+        private static void Report()
+        {
+            GameManager gm = GameManager.instance;
+            HeroController hero = HeroController.SilentInstance;
+            GameMap map = gm.gameMap == null ? null : gm.gameMap.GetComponent<GameMap>();
+            PlayMakerFSM hud = GameCameras.instance.hudCanvas.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Slide Out");
+            Log($"scene {gm.sceneName} zone {gm.GetCurrentMapZone()} state {gm.gameState} knight {(hero == null ? Vector3.zero : hero.transform.position):F1}"
+                + $" size {gm.sceneWidth}x{gm.sceneHeight} inRoom {map?.inRoom} door {map?.doorScene} hud {hud?.ActiveStateName}"
+                + $" | minimap {Minimap.HiddenBecause ?? "shown"} room {Minimap.Room?.Scene} at {Minimap.Room?.MapPosition:F2} size {Minimap.Room?.Size:F2} marker {Minimap.Map?.MarkerPosition:F3}");
+        }
         private static IEnumerator WaitForPlay()
         {
             float until = Time.realtimeSinceStartup + 60f;
@@ -109,7 +224,7 @@ namespace CornifersCorner
                 if (path.IndexOf("map", StringComparison.OrdinalIgnoreCase) < 0 && !path.EndsWith("Inventory")
                     && fsm.FsmName.IndexOf("map", StringComparison.OrdinalIgnoreCase) < 0) continue;
                 if (map != null && fsm.transform.IsChildOf(map.transform) && fsm.transform != map.transform
-                    && !fsm.name.StartsWith("pin", StringComparison.OrdinalIgnoreCase)) continue;
+                    && !fsm.name.StartsWith("pin", StringComparison.OrdinalIgnoreCase) && fsm.FsmName != "map_altsprite") continue;
                 sb.AppendLine($"#### {path} :: {fsm.FsmName} state={fsm.ActiveStateName} active={fsm.gameObject.activeInHierarchy}");
                 foreach (NamedVariable v in fsm.FsmVariables.GetAllNamedVariables())
                     sb.AppendLine($"  var {v.Name} = {v}");

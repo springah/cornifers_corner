@@ -8,6 +8,9 @@ namespace CornifersCorner
     {
         internal static CornifersCornerMod Instance { get; private set; }
 
+        internal Settings Settings { get; private set; } = new Settings();
+        internal MinimapController Minimap { get; private set; }
+
         public CornifersCornerMod() : base("Cornifer's Corner")
         {
             Instance = this;
@@ -17,6 +20,11 @@ namespace CornifersCorner
 
         public override void Initialize()
         {
+            var go = new GameObject("CornifersCorner");
+            UnityEngine.Object.DontDestroyOnLoad(go);
+            Minimap = go.AddComponent<MinimapController>();
+            Minimap.Init(Settings);
+
             if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CORNIFER_DEV")))
             {
                 var dev = new GameObject("CornifersCorner Dev");
