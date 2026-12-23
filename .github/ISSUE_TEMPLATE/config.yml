@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: How to install and test
+    url: https://github.com/springah/cornifers_corner/blob/main/TESTING.md
+    about: Step by step guide, including how to install the Modding API and how to remove everything.

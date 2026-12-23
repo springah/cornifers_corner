@@ -1,0 +1,26 @@
+name: Feedback or suggestion
+description: An idea, an opinion, or "it all worked".
+title: "[Feedback] "
+body:
+  - type: textarea
+    id: feedback
+    attributes:
+      label: Your feedback or idea
+      description: What did you like, what got in the way, what is missing?
+    validations:
+      required: true
+  - type: input
+    id: mod_version
+    attributes:
+      label: Mod version
+      description: Top left corner of the title screen, after "Cornifer's Corner".
+    validations:
+      required: false
+  - type: input
+    id: setup
+    attributes:
+      label: Your setup
+      description: Screen resolution, keyboard or controller, other mods.
+      placeholder: 1920x1080, controller, no other mods
+    validations:
+      required: false
