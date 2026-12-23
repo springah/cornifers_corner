@@ -80,6 +80,7 @@ namespace CornifersCorner
             if (way.Length == 2) yield return UseDoor(way[0], way[1]);
             if (Env("CORNIFER_DEV_NAMES") != "") yield return TryNames();
             if (Env("CORNIFER_DEV_PINS") != "") yield return TryPins();
+            if (Env("CORNIFER_DEV_SHAPES") != "") yield return TryShapes(Env("CORNIFER_DEV_SHAPES"));
             if (Env("CORNIFER_DEV_UNOWNED") != "") yield return TryUnowned();
             if (Env("CORNIFER_DEV_BREAK") != "") yield return BreakMap();
             if (Env("CORNIFER_DEV_RELOAD") != "") yield return Reload();
@@ -353,6 +354,51 @@ namespace CornifersCorner
             settings.ZoomPercent = zoom;
             settings.PinPercent = size;
             Minimap.ApplySettings();
+        }
+
+        /// <summary>Window sizes such as "2560x1080,1440x1080", each at the default and the largest panel size.</summary>
+        private IEnumerator TryShapes(string sizes)
+        {
+            Settings settings = CornifersCornerMod.Instance.Settings;
+            int size = settings.SizePercent;
+            foreach (string wanted in sizes.Split(','))
+            {
+                int[] wh = wanted.Split('x').Select(int.Parse).ToArray();
+                Screen.SetResolution(wh[0], wh[1], false);
+                float until = Time.realtimeSinceStartup + 6f;
+                while ((Screen.width != wh[0] || Screen.height != wh[1]) && Time.realtimeSinceStartup < until) yield return null;
+                yield return new WaitForSecondsRealtime(2f);
+                foreach (int s in new[] { size, 50 })
+                {
+                    settings.SizePercent = s;
+                    Minimap.ApplySettings();
+                    yield return new WaitForSecondsRealtime(0.6f);
+                    Camera hud = GameCameras.instance.hudCamera;
+                    Rect picture = hud.pixelRect, panel = Minimap.PanelOnScreen;
+                    Rect masks = HudOnScreen(hud);
+                    Log($"shape wanted {wanted}, got {Screen.width}x{Screen.height} ({(float)Screen.width / Screen.height:F3}), picture {picture} hud camera size {hud.orthographicSize:F2}, size {s}%"
+                        + $" | panel {panel} = {panel.height / picture.height:P1} of the picture height, gap right {picture.xMax - panel.xMax:F0} top {picture.yMax - panel.yMax:F0}"
+                        + $" | texture {Minimap.Texture.width}x{Minimap.Texture.height} | HUD x {masks.xMin:F0} to {masks.xMax:F0}, gap to panel {panel.xMin - masks.xMax:F0}");
+                    Report();
+                    yield return Shot($"shape_{Screen.width}x{Screen.height}_size{s}");
+                }
+            }
+            settings.SizePercent = size;
+            Minimap.ApplySettings();
+        }
+
+        /// <summary>Around everything the HUD draws, in screen pixels.</summary>
+        private static Rect HudOnScreen(Camera hud)
+        {
+            Vector2 low = new Vector2(float.MaxValue, float.MaxValue), high = -low;
+            foreach (Renderer part in GameCameras.instance.hudCanvas.GetComponentsInChildren<Renderer>())
+            {
+                if (!part.enabled || part.bounds.size.x < 0.05f || (hud.cullingMask & (1 << part.gameObject.layer)) == 0) continue;
+                Vector2 a = hud.WorldToScreenPoint(part.bounds.min), b = hud.WorldToScreenPoint(part.bounds.max);
+                low = Vector2.Min(low, a);
+                high = Vector2.Max(high, b);
+            }
+            return Rect.MinMaxRect(low.x, low.y, high.x, high.y);
         }
 
         /// <summary>Works every option through the menu's own handlers, then shows the settings screen.</summary>

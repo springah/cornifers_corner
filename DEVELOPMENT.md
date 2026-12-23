@@ -30,6 +30,7 @@ Use a throwaway save in slot 4.
 | `CORNIFER_DEV_MARKERS` | `place` or `none`: a few own markers and a shade, or no markers, in memory only |
 | `CORNIFER_DEV_UNOWNED` | Greenpath without its map, then without any map, in memory only |
 | `CORNIFER_DEV_BREAK` | the HUD option, the key's effect, and a damaged game map |
+| `CORNIFER_DEV_SHAPES` | window sizes such as `2560x1080,1440x1080`, each at two panel sizes |
 | `CORNIFER_DEV_RELOAD` | go to the main menu and load the slot again |
 | `CORNIFER_DEV_MENU` | show the settings screen and try every option |
 | `CORNIFER_DEV_STRIP` | forget half of the mapped rooms first, in memory only |
@@ -42,15 +43,21 @@ checks that the files do not name the PC they were built on.
 
 ## What has been tested
 
-Version 0.2.1 was tested on one PC (Windows, Steam) with one late-game save. Parts that save does not
+The mod was tested on one PC (Windows, Steam) with one late-game save. Parts that save does not
 have (grub map, own markers, a shade, areas without a map) were tested by changing the loaded game in
 memory.
+
+Screen shapes: 16:9, 21:9, 32:9, 16:10 and 4:3, in a window, at the default and the largest panel size.
+The game fills every shape from 16:10 to about 2.39:1 (a 3440x1440 screen just fits) and adds black
+bars outside that range. The minimap stays in the top right corner of the game's picture, inside the
+bars.
 
 Not tested:
 
 - platforms other than Windows
 - a playthrough from the start
 - languages other than English
+- full screen
 - real key presses
 - hiding during shops, conversations and cutscenes
 - other mods running at the same time. Rooms, areas or pins that other map mods add will not appear.
