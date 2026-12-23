@@ -1,0 +1,13 @@
+bin/
+obj/
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+local.props
+*.log
+*.dll
+*.pdb
+*.zip
+*.png

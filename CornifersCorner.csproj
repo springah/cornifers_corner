@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Machine-specific paths live in local.props (untracked). See local.props.example. -->
+  <Import Project="local.props" Condition="Exists('local.props')" />
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>10</LangVersion>
+    <AssemblyName>CornifersCorner</AssemblyName>
+    <RootNamespace>CornifersCorner</RootNamespace>
+    <Version>0.1.0</Version>
+    <Company>springah</Company>
+    <Copyright>Copyright 2026 springah</Copyright>
+    <Description>An always-on minimap for Hollow Knight.</Description>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <!-- The game's MonoMod DLLs ask for a newer System.ValueTuple than netstandard2.1 names; harmless. -->
+    <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);MSB3277</MSBuildWarningsAsMessages>
+    <DebugType>none</DebugType>
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildProjectDirectory)=/src</PathMap>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <HollowKnightManaged Condition="'$(HollowKnightManaged)' == '' and '$(HOLLOW_KNIGHT_MANAGED)' != ''">$(HOLLOW_KNIGHT_MANAGED)</HollowKnightManaged>
+    <InstallMod Condition="'$(InstallMod)' == ''">true</InstallMod>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="Assembly-CSharp" HintPath="$(HollowKnightManaged)/Assembly-CSharp.dll" Private="false" />
+    <Reference Include="PlayMaker" HintPath="$(HollowKnightManaged)/PlayMaker.dll" Private="false" />
+    <Reference Include="TeamCherry.TK2D" HintPath="$(HollowKnightManaged)/TeamCherry.TK2D.dll" Private="false" />
+    <Reference Include="UnityEngine" HintPath="$(HollowKnightManaged)/UnityEngine.dll" Private="false" />
+    <Reference Include="UnityEngine.CoreModule" HintPath="$(HollowKnightManaged)/UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="UnityEngine.AudioModule" HintPath="$(HollowKnightManaged)/UnityEngine.AudioModule.dll" Private="false" />
+    <Reference Include="UnityEngine.InputLegacyModule" HintPath="$(HollowKnightManaged)/UnityEngine.InputLegacyModule.dll" Private="false" />
+    <Reference Include="UnityEngine.ScreenCaptureModule" HintPath="$(HollowKnightManaged)/UnityEngine.ScreenCaptureModule.dll" Private="false" />
+    <Reference Include="UnityEngine.UI" HintPath="$(HollowKnightManaged)/UnityEngine.UI.dll" Private="false" />
+    <Reference Include="UnityEngine.UIModule" HintPath="$(HollowKnightManaged)/UnityEngine.UIModule.dll" Private="false" />
+  </ItemGroup>
+
+  <Target Name="CheckManagedFolder" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(HollowKnightManaged)/Assembly-CSharp.dll')"
+           Text="Hollow Knight's Managed folder was not found. Copy local.props.example to local.props and set the path, or set the HOLLOW_KNIGHT_MANAGED environment variable." />
+  </Target>
+
+  <Target Name="InstallIntoGame" AfterTargets="Build" Condition="'$(InstallMod)' == 'true'">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(HollowKnightManaged)/Mods/CornifersCorner" />
+    <Message Importance="high" Text="Installed to $(HollowKnightManaged)/Mods/CornifersCorner" />
+  </Target>
+
+</Project>
