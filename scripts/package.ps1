@@ -2,7 +2,7 @@
 #   dist/CornifersCorner-v<version>.zip and dist/CornifersCorner-v<version>.zip.sha256
 #
 # Usage:  powershell -ExecutionPolicy Bypass -File scripts/package.ps1
-# Needs the game's Managed folder, from local.props or HOLLOW_KNIGHT_MANAGED (see README.md, "Build").
+# Needs the game's Managed folder, from local.props or HOLLOW_KNIGHT_MANAGED (see DEVELOPMENT.md, "Build").
 # Never copies anything into the game. The version comes from CornifersCorner.csproj.
 # Nothing is left in dist/ if the DLL or the zip names this PC, its user or any local path.
 
