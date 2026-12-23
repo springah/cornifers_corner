@@ -24,11 +24,13 @@ No other mods are needed.
 
 ## Install
 
-Put `CornifersCorner.dll` in this folder, creating it if needed:
+Download the zip from the [Releases page](https://github.com/springah/cornifers_corner/releases) and
+unzip it into the game's `Mods` folder, so that `CornifersCorner.dll` ends up in:
 
     Hollow Knight/hollow_knight_Data/Managed/Mods/CornifersCorner/
 
-There is no download yet; build it as described below.
+New to mods, or helping to test? [TESTING.md](TESTING.md) goes through it step by step, including the
+Modding API, backing up your saves and reporting problems.
 
 ## Settings
 
