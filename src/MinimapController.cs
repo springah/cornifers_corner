@@ -23,12 +23,15 @@ namespace CornifersCorner
         private CanvasGroup group;
         private RectTransform panel;
         private RawImage image;
+        private readonly RectTransform[] edges = new RectTransform[4];
         private KeyCode toggleKey;
         private float nextRefresh;
         private bool wasShown;
 
         private PlayMakerFSM inventory;
         private FsmBool inventoryOpen;
+        private GameObject hudObject;
+        private PlayMakerFSM hudSlide;
 
         // The scene lookup is only repeated when one of these changes.
         private string placedScene;
@@ -106,10 +109,7 @@ namespace CornifersCorner
             group.interactable = false;
             group.blocksRaycasts = false;
 
-            var frame = new GameObject("Frame").AddComponent<Image>();
-            frame.color = new Color(0.75f, 0.8f, 0.87f, 1f);
-            frame.raycastTarget = false;
-            panel = frame.rectTransform;
+            panel = new GameObject("Panel").AddComponent<RectTransform>();
             panel.SetParent(canvasObject.transform, false);
             panel.anchorMin = panel.anchorMax = panel.pivot = Vector2.one;
 
@@ -119,6 +119,27 @@ namespace CornifersCorner
             inner.SetParent(panel, false);
             inner.anchorMin = Vector2.zero;
             inner.anchorMax = Vector2.one;
+            inner.offsetMin = inner.offsetMax = Vector2.zero;
+
+            // Four thin lines and not one image behind the map: the panel is see-through, and a
+            // plain image would shine through the whole map.
+            edges[0] = Edge(new Vector2(0f, 1f), new Vector2(1f, 1f));
+            edges[1] = Edge(new Vector2(0f, 0f), new Vector2(1f, 0f));
+            edges[2] = Edge(new Vector2(0f, 0f), new Vector2(0f, 1f));
+            edges[3] = Edge(new Vector2(1f, 0f), new Vector2(1f, 1f));
+        }
+
+        private RectTransform Edge(Vector2 from, Vector2 to)
+        {
+            var edge = new GameObject("Edge").AddComponent<Image>();
+            edge.color = new Color(0.75f, 0.8f, 0.87f, 1f);
+            edge.raycastTarget = false;
+            edge.rectTransform.SetParent(panel, false);
+            edge.rectTransform.anchorMin = from;
+            edge.rectTransform.anchorMax = to;
+            edge.rectTransform.pivot = (from + to) / 2f;
+            edge.rectTransform.anchoredPosition = Vector2.zero;
+            return edge.rectTransform;
         }
 
         private void Layout()
@@ -134,8 +155,8 @@ namespace CornifersCorner
             panel.anchoredPosition = new Vector2(
                 -(1f - picture.xMax) * Screen.width - margin,
                 -(1f - picture.yMax) * Screen.height - margin);
-            image.rectTransform.offsetMin = new Vector2(line, line);
-            image.rectTransform.offsetMax = new Vector2(-line, -line);
+            edges[0].sizeDelta = edges[1].sizeDelta = new Vector2(0f, line);
+            edges[2].sizeDelta = edges[3].sizeDelta = new Vector2(line, 0f);
 
             if (texture == null || texture.width != width || texture.height != height)
             {
@@ -204,7 +225,7 @@ namespace CornifersCorner
                     if (!wasShown) return "loading";
                     break;
                 default:
-                    return "game state " + gm.gameState;
+                    return "not playing";
             }
 
             if (gm.gameMap == null) return "no map object yet";
@@ -219,6 +240,7 @@ namespace CornifersCorner
             if (InGameCutsceneInfo.IsInCutscene) return "cutscene";
             if (InventoryOpen(gm)) return "inventory open";
             if (GameMapOpen()) return "game map open";
+            if (HudAway()) return "game has put its HUD away";
             if (gm.gameState == GameState.PLAYING && !gm.IsInSceneTransition) FindRoom(gm);
             return room == null ? "scene has no place on the map" : null;
         }
@@ -231,6 +253,18 @@ namespace CornifersCorner
                 inventoryOpen = inventory == null ? null : inventory.FsmVariables.FindFsmBool("Open");
             }
             return inventoryOpen != null && inventoryOpen.Value;
+        }
+
+        /// <summary>The game slides its HUD out for shops, conversations and staged scenes; go with it.</summary>
+        private bool HudAway()
+        {
+            GameObject hud = GameCameras.instance.hudCanvas;
+            if (hud != hudObject)
+            {
+                hudObject = hud;
+                hudSlide = hud == null ? null : PlayMakerFSM.FindFsmOnGameObject(hud, "Slide Out");
+            }
+            return hudSlide != null && hudSlide.ActiveStateName == "Out";
         }
 
         /// <summary>The game switches area objects on only while the quick map or the world map is up.</summary>

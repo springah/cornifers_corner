@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using GlobalEnums;
 using HutongGames.PlayMaker;
+using Modding;
 using UnityEngine;
 
 namespace CornifersCorner
@@ -39,7 +40,7 @@ namespace CornifersCorner
         private IEnumerator Watchdog()
         {
             float.TryParse(Env("CORNIFER_DEV_LIMIT"), out float limit);
-            yield return new WaitForSecondsRealtime(limit > 0 ? limit : 150f);
+            yield return new WaitForSecondsRealtime(limit > 0 ? limit : 240f);
             Log("time limit reached, quitting");
             Application.Quit();
         }
@@ -51,6 +52,7 @@ namespace CornifersCorner
             yield return new WaitForSecondsRealtime(3f);
             yield return Shot("menu");
 
+            if (Env("CORNIFER_DEV_STRIP") != "") ModHooks.AfterSavegameLoadHook += StripMaps;
             Log("loading slot " + Slot);
             GameManager.instance.LoadGameFromUI(Slot);
             yield return WaitForPlay();
@@ -63,8 +65,96 @@ namespace CornifersCorner
             foreach (string stop in Env("CORNIFER_DEV_SCENES").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
                 yield return Visit(stop);
 
+            if (Env("CORNIFER_DEV_DOOR") != "") yield return UseDoor(Env("CORNIFER_DEV_DOOR"));
+            if (Env("CORNIFER_DEV_RELOAD") != "") yield return Reload();
+            if (Env("CORNIFER_DEV_MENU") != "") yield return TryMenu();
+
             Log("done, quitting");
             Application.Quit();
+        }
+
+        /// <summary>Before the map is built: forget part of what this save has mapped, in memory only.</summary>
+        private static void StripMaps(SaveGameData data)
+        {
+            PlayerData pd = data.playerData;
+            pd.scenesMapped = pd.scenesMapped.Where((scene, i) => i % 2 == 0).ToList();
+            pd.mapCity = false;
+            pd.hasPinBench = false;
+            Log("stripped: every other mapped room, the City map and the bench pins");
+        }
+
+        /// <summary>Goes through a door the way the game does, so the map learns which door it was.</summary>
+        private IEnumerator UseDoor(string name)
+        {
+            GameObject door = GameObject.Find(name);
+            PlayMakerFSM control = null;
+            FsmState enter = null;
+            foreach (PlayMakerFSM fsm in door.GetComponents<PlayMakerFSM>())
+                foreach (FsmState state in fsm.FsmStates)
+                    if (state.Actions.Any(a => Describe(a).Contains("SetDoorValues"))) { control = fsm; enter = state; }
+            Log($"door {name}: {control?.FsmName} / {enter?.Name}");
+            if (control == null) yield break;
+            HeroController.instance.transform.position = door.transform.position;
+            yield return new WaitForSecondsRealtime(1f);
+            control.SetState(enter.Name);
+            yield return new WaitForSecondsRealtime(0.5f);
+            var exit = door.GetComponent<TransitionPoint>();
+            yield return Visit(exit.targetScene + ":" + exit.entryPoint);
+        }
+
+        /// <summary>Back to the main menu without saving, then into the same slot again.</summary>
+        private IEnumerator Reload()
+        {
+            GameMap before = Minimap.Map.Source;
+            StartCoroutine(GameManager.instance.ReturnToMainMenu(GameManager.ReturnToMainMenuSaveModes.DontSave));
+            float until = Time.realtimeSinceStartup + 120f;
+            while (GameManager.instance.gameState != GameState.MAIN_MENU && Time.realtimeSinceStartup < until) yield return null;
+            yield return new WaitForSecondsRealtime(3f);
+            Log("main menu, minimap " + (Minimap.HiddenBecause ?? "shown"));
+            yield return Shot("menu_again");
+            GameManager.instance.LoadGameFromUI(Slot);
+            yield return new WaitForSecondsRealtime(3f);
+            yield return WaitForPlay();
+            yield return new WaitForSecondsRealtime(2f);
+            Log("map object replaced: " + (before != Minimap.Map.Source));
+            Report();
+            yield return Shot("play_again");
+        }
+
+        /// <summary>Works every option through the menu's own handlers, then shows the settings screen.</summary>
+        private IEnumerator TryMenu()
+        {
+            CornifersCornerMod mod = CornifersCornerMod.Instance;
+            var entries = mod.GetMenuData(null);
+            int[] original = entries.Select(e => e.Loader()).ToArray();
+            void Set(int entry, int value) { entries[entry].Saver(value); Log($"{entries[entry].Name} = {entries[entry].Values[entries[entry].Loader()]}"); }
+            Set(1, entries[1].Values.Length - 1);
+            Set(2, 0);
+            Set(3, entries[3].Values.Length - 1);
+            yield return new WaitForSecondsRealtime(1.5f);
+            Report();
+            yield return Shot("big_far_solid");
+            Set(1, 0);
+            Set(2, entries[2].Values.Length - 1);
+            Set(3, 0);
+            PlayerData.instance.SetBool("equippedCharm_2", false);
+            Set(4, 1);
+            yield return new WaitForSecondsRealtime(1.5f);
+            Report();
+            yield return Shot("small_near_faint_no_marker");
+            Set(0, 0);
+            yield return new WaitForSecondsRealtime(1f);
+            Report();
+            for (int i = 0; i < entries.Count; i++) entries[i].Saver(original[i]);
+            yield return new WaitForSecondsRealtime(1f);
+            Report();
+
+            // Last, because this leaves the menu open.
+            yield return GameManager.instance.PauseGameToggle();
+            yield return new WaitForSecondsRealtime(1f);
+            UIManager.instance.UIGoToDynamicMenu(ModHooks.BuiltModMenuScreens[mod]);
+            yield return new WaitForSecondsRealtime(2.5f);
+            yield return Shot("menu_settings");
         }
 
         /// <summary>Goes to "Scene:gate" and stands on a few of the scene's safe spots.</summary>
@@ -179,9 +269,10 @@ namespace CornifersCorner
                 + $" size {gm.sceneWidth}x{gm.sceneHeight} inRoom {map?.inRoom} door {map?.doorScene} hud {hud?.ActiveStateName}"
                 + $" | minimap {Minimap.HiddenBecause ?? "shown"} room {Minimap.Room?.Scene} at {Minimap.Room?.MapPosition:F2} size {Minimap.Room?.Size:F2} marker {Minimap.Map?.MarkerPosition:F3}");
         }
+
         private static IEnumerator WaitForPlay()
         {
-            float until = Time.realtimeSinceStartup + 60f;
+            float until = Time.realtimeSinceStartup + 120f;
             while (Time.realtimeSinceStartup < until)
             {
                 var gm = GameManager.instance;

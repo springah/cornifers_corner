@@ -1,21 +1,77 @@
 # Cornifer's Corner
 
-A Hollow Knight mod: a small minimap in the top right corner of the screen.
+A Hollow Knight mod that keeps a small map in the top right corner of the screen while you play.
+It is centred on the knight and follows as you move.
 
-Status: early development. The mod loads and appears in the mod list; the minimap itself is not in yet.
+- It uses the map art the game has already loaded, so it looks like the game's own map.
+- It shows what the game's map would show: rooms you have mapped, in areas whose map you own,
+  with the pins you have bought, and your shade if you left one behind.
+- It hides in menus, while paused, while the inventory or the game's own map is open, when the game
+  puts its HUD away, and in places that are not on the map (dreams, White Palace, Godhome).
 
-Targets Hollow Knight 1.5.12620 with Modding API v78 (pre-release).
+**Status:** early version, 0.1.0. Tested on one PC (Windows, Steam) with one late-game save. Not
+tested: other platforms, other mods running at the same time, and a playthrough from the start.
+Area names, grub pins and the markers you place yourself are not shown.
 
-This repository contains no game assets and no game code.
+## Requirements
+
+- Hollow Knight 1.5.12620
+- [Hollow Knight Modding API](https://github.com/hk-modding/api/releases) v78 (`1.5.12620-78`, a pre-release)
+
+No other mods are needed.
+
+## Install
+
+Put `CornifersCorner.dll` in this folder, creating it if needed:
+
+    Hollow Knight/hollow_knight_Data/Managed/Mods/CornifersCorner/
+
+There is no download yet; build it as described below.
+
+## Settings
+
+In the game: Options, Mods, Cornifer's Corner Options.
+
+| Setting | Values | Default |
+| --- | --- | --- |
+| Minimap | Off, On | On |
+| Size | 20% to 50% of the screen height | 28% |
+| Zoom | 50% to 200%, higher is closer | 100% |
+| Opacity | 30% to 100% | 80% |
+| Knight Marker | Always, With Compass (only while Wayward Compass is equipped) | Always |
+| Show / Hide Key | None, M, N, B, V, G, H, F6, F7, F8 | M |
+
+With "With Compass" and no charm, the map rests on the middle of the current room, so it does not
+give your position away.
 
 ## Build
 
-You need the .NET SDK and a copy of the game with the Modding API installed.
+You need the .NET SDK and the game with the Modding API installed.
 
-1. Copy `local.props.example` to `local.props` and set the path to the game's `Managed` folder
-   (or set the environment variable `HOLLOW_KNIGHT_MANAGED`).
-2. Run `dotnet build`. The DLL is copied into `Managed/Mods/CornifersCorner`.
+1. Copy `local.props.example` to `local.props` and set the path to the game's `Managed` folder, or
+   set the environment variable `HOLLOW_KNIGHT_MANAGED`.
+2. Run `dotnet build`. It also copies the DLL into `Managed/Mods/CornifersCorner`. Add
+   `-p:InstallMod=false` to build only.
+
+### Unattended test run
+
+With the environment variable `CORNIFER_DEV` set, the mod loads save slot 4 by itself, takes
+screenshots, writes what it sees to `ModLog.txt` and quits. Without the variable none of this runs.
+Use a throwaway save in slot 4.
+
+| Variable | Effect |
+| --- | --- |
+| `CORNIFER_DEV_OUT` | folder for the screenshots |
+| `CORNIFER_DEV_LIMIT` | seconds before it quits in any case (240) |
+| `CORNIFER_DEV_MAPS` | open the game's own maps and compare rooms, pins and compass |
+| `CORNIFER_DEV_SCENES` | `Scene:gate` list to visit; add `:m` to move around in the scene |
+| `CORNIFER_DEV_DOOR` | go through this door in the last scene |
+| `CORNIFER_DEV_RELOAD` | go to the main menu and load the slot again |
+| `CORNIFER_DEV_MENU` | show the settings screen and try every option |
+| `CORNIFER_DEV_STRIP` | forget half of the mapped rooms first, in memory only |
+| `CORNIFER_DEV_DUMP` | write the map objects and state machines to text files |
 
 ## Licence
 
-MIT, see `LICENSE`.
+MIT, see `LICENSE`. This repository contains no game code and no game assets. Hollow Knight belongs
+to Team Cherry; this is an unofficial fan project.
