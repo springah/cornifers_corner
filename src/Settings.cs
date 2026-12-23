@@ -13,6 +13,8 @@ namespace CornifersCorner
 
         public int OpacityPercent = 80;
 
+        public bool AreaNames = true;
+
         /// <summary>Show the knight's marker only while Wayward Compass is equipped, like the game does.</summary>
         public bool MarkerNeedsCompass = false;
 

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using HutongGames.PlayMaker;
+using TMProOld;
 using UnityEngine;
 
 namespace CornifersCorner
@@ -17,6 +18,8 @@ namespace CornifersCorner
             public GameObject Copy;
             public string MapBool; // null: always owned, like Dirtmouth on the world map
             public readonly List<Room> Rooms = new List<Room>();
+            public readonly List<Label> Labels = new List<Label>();
+            public readonly List<GrubMarker> Grubs = new List<GrubMarker>();
         }
 
         internal class Room
@@ -42,6 +45,24 @@ namespace CornifersCorner
             public GameObject Source;
             public SpriteRenderer Renderer;
             public string TypeBool, SpecificBool, CompletedBool, PaidBool;
+        }
+
+        /// <summary>An area or place name, drawn by the game's own text component.</summary>
+        internal class Label
+        {
+            public Transform Owner; // the area or room it hangs under in the game's map
+            public Transform Source;
+            public GameObject Copy;
+            public bool IsPlace; // a place inside an area, not the area itself
+            public string RequiredBool;
+            public TextMeshPro Text;
+        }
+
+        internal class GrubMarker
+        {
+            public GameObject Source;
+            public GameObject Copy;
+            public string Scene;
         }
 
         public readonly GameMap Source;
@@ -107,6 +128,52 @@ namespace CornifersCorner
                 if (renderer == null && (child.childCount > 0 || child.GetComponent<MeshRenderer>() != null)) continue;
                 AddRoom(area, child, renderer);
             }
+
+            foreach (Transform child in source.transform) AddLabels(area, child, source.transform, area.Copy.transform);
+            foreach (Room room in area.Rooms)
+                foreach (Transform child in room.Source.transform) AddLabels(area, child, room.Source.transform, room.Copy.transform);
+            foreach (GrubPin grub in source.GetComponentsInChildren<GrubPin>(true)) AddGrub(area, grub);
+        }
+
+        private void AddLabels(Area area, Transform source, Transform owner, Transform parent)
+        {
+            // Rooms look after their own labels; "Next Area" signs belong to the quick map only.
+            if (source.GetComponent<MapNextAreaDisplay>() != null) return;
+            foreach (Room room in area.Rooms)
+                if (room.Source == source.gameObject) return;
+
+            if (source.GetComponent<SetTextMeshProGameText>() != null)
+            {
+                GameObject copy = CopyWhole(source.gameObject, parent);
+                foreach (DisplayOnWorldMapOnly rule in copy.GetComponentsInChildren<DisplayOnWorldMapOnly>(true)) Object.DestroyImmediate(rule);
+                copy.GetComponent<MeshRenderer>().enabled = true;
+                string required = null;
+                foreach (PlayMakerFSM fsm in source.GetComponents<PlayMakerFSM>()) required = required ?? StringVariable(fsm, "playerData bool");
+                area.Labels.Add(new Label
+                {
+                    Owner = owner,
+                    Source = source,
+                    Copy = copy,
+                    IsPlace = source.GetComponent<DisplayOnWorldMapOnly>() == null,
+                    RequiredBool = required,
+                    Text = copy.GetComponent<TextMeshPro>(),
+                });
+                return;
+            }
+            if (source.GetComponentInChildren<SetTextMeshProGameText>(true) == null) return;
+            GameObject between = Child(source, parent);
+            foreach (Transform child in source) AddLabels(area, child, owner, between.transform);
+        }
+
+        private void AddGrub(Area area, GrubPin source)
+        {
+            var renderer = source.GetComponent<SpriteRenderer>();
+            if (renderer == null) return;
+            // The pins sit in a group of their own next to the rooms.
+            GameObject group = Child(source.transform.parent, area.Copy.transform);
+            GameObject copy = Child(source.transform, group.transform);
+            CopySprite(renderer, copy);
+            area.Grubs.Add(new GrubMarker { Source = source.gameObject, Copy = copy, Scene = source.name });
         }
 
         private void AddRoom(Area area, Transform source, SpriteRenderer renderer)
@@ -186,11 +253,17 @@ namespace CornifersCorner
         private GameObject CopyIcon(GameObject source)
         {
             if (source == null) return null;
-            GameObject copy = Object.Instantiate(source, Root.transform, false);
+            GameObject copy = CopyWhole(source, Root.transform);
+            copy.SetActive(false);
+            return copy;
+        }
+
+        private GameObject CopyWhole(GameObject source, Transform parent)
+        {
+            GameObject copy = Object.Instantiate(source, parent, false);
             foreach (PlayMakerFSM fsm in copy.GetComponentsInChildren<PlayMakerFSM>(true)) Object.DestroyImmediate(fsm);
             foreach (EventRegister register in copy.GetComponentsInChildren<EventRegister>(true)) Object.DestroyImmediate(register);
             foreach (Transform t in copy.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer;
-            copy.SetActive(false);
             return copy;
         }
 
@@ -210,18 +283,32 @@ namespace CornifersCorner
 
         // ---- what is shown --------------------------------------------------------------------
 
-        /// <summary>Applies the game's own rules: which maps are owned, which rooms are drawn in, which pins were bought.</summary>
-        public void Refresh(PlayerData pd)
+        /// <summary>
+        /// Applies the game's own rules: which maps are owned, which rooms are drawn in, which pins were
+        /// bought. False when a name was only just switched on and has no measured text yet.
+        /// </summary>
+        public bool Refresh(PlayerData pd, bool areaNames, float textScale)
         {
             mapped.Clear();
             foreach (string scene in pd.GetVariable<List<string>>("scenesMapped")) mapped.Add(scene);
             bool all = pd.GetBool("mapAllRooms");
             bool quill = pd.GetBool("hasQuill");
+            bool grubMap = pd.GetBool("hasPinGrub");
+            var freed = pd.GetVariable<List<string>>("scenesGrubRescued");
 
+            bool measured = true;
             foreach (Area area in Areas)
             {
                 bool owned = area.MapBool == null || pd.GetBool(area.MapBool);
                 area.Copy.SetActive(owned);
+                foreach (Label label in area.Labels)
+                {
+                    bool fits = !label.IsPlace || textScale <= MaxPlaceNameScale;
+                    label.Copy.SetActive(areaNames && fits && LabelOn(label, pd));
+                    ScaleText(label, textScale);
+                    if (label.Copy.activeInHierarchy && !VisibleText(label, out _)) measured = false;
+                }
+                foreach (GrubMarker grub in area.Grubs) grub.Copy.SetActive(grubMap && !GrubFreed(grub.Scene, freed));
                 foreach (Room room in area.Rooms)
                 {
                     bool isMapped = all || mapped.Contains(room.Scene);
@@ -249,6 +336,67 @@ namespace CornifersCorner
                 shade.transform.localPosition = Source.shadeMarker.transform.localPosition;
                 shade.SetActive(pd.GetBool("soulLimited"));
             }
+            return measured;
+        }
+
+        /// <summary>Above this the map is so small that place names would cover it.</summary>
+        private const float MaxPlaceNameScale = 1.3f;
+
+        /// <summary>
+        /// Scales a name around the middle of its text; the object's own origin is often far from it.
+        /// The text only has a size once it was drawn, until then it stays as in the game's map.
+        /// </summary>
+        private static void ScaleText(Label label, float scale)
+        {
+            Transform copy = label.Copy.transform;
+            Vector3 position = label.Source.localPosition, size = label.Source.localScale;
+            if (VisibleText(label, out Vector2 middle))
+            {
+                position += new Vector3(middle.x * size.x, middle.y * size.y, 0f) * (1f - scale);
+                size = new Vector3(size.x * scale, size.y * scale, size.z);
+            }
+            copy.localPosition = position;
+            copy.localScale = size;
+        }
+
+        /// <summary>Middle of the letters. The mesh is no help, it has unused points at its origin.</summary>
+        private static bool VisibleText(Label label, out Vector2 middle)
+        {
+            middle = Vector2.zero;
+            TMP_TextInfo info = label.Text.textInfo;
+            if (info == null || info.characterInfo == null) return false;
+            bool any = false;
+            Vector2 low = Vector2.zero, high = Vector2.zero;
+            for (int i = 0; i < info.characterCount && i < info.characterInfo.Length; i++)
+            {
+                TMP_CharacterInfo letter = info.characterInfo[i];
+                if (!letter.isVisible) continue;
+                low = any ? Vector2.Min(low, letter.bottomLeft) : (Vector2)letter.bottomLeft;
+                high = any ? Vector2.Max(high, letter.topRight) : (Vector2)letter.topRight;
+                any = true;
+            }
+            middle = (low + high) / 2f;
+            return any;
+        }
+
+        private static bool LabelOn(Label label, PlayerData pd)
+        {
+            if (label.RequiredBool != null && !pd.GetBool(label.RequiredBool)) return false;
+            for (Transform t = label.Source; t != null && t != label.Owner; t = t.parent)
+                if (!t.gameObject.activeSelf) return false;
+            return true;
+        }
+
+        /// <summary>Same test as the game's GrubPin: one scene holds three grubs and counts when all are free.</summary>
+        private static bool GrubFreed(string scene, List<string> freed)
+        {
+            if (scene != "Ruins2_11") return freed.Contains(scene);
+            foreach (string id in new[] { "Grub Bottle", "Grub Bottle 2", "Grub Bottle 3" })
+            {
+                PersistentBoolData state = SceneData.instance.FindMyState(new PersistentBoolData { sceneName = scene, id = id });
+                if (state == null || !state.activated) return false;
+            }
+            return true;
         }
 
         private static bool PinVisible(Pin pin, PlayerData pd)

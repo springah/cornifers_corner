@@ -23,7 +23,7 @@ namespace CornifersCorner
             Instance = this;
         }
 
-        public override string GetVersion() => "0.1.0";
+        public override string GetVersion() => "0.2.0";
 
         public override void Initialize()
         {
@@ -59,6 +59,8 @@ namespace CornifersCorner
                 () => Nearest(Zooms, Settings.ZoomPercent), i => Settings.ZoomPercent = Zooms[i]),
             Choice("Opacity", "How solid the panel is", Percent(Opacities),
                 () => Nearest(Opacities, Settings.OpacityPercent), i => Settings.OpacityPercent = Opacities[i]),
+            Choice("Area Names", "Show the names the game's own map shows", new[] { "Off", "On" },
+                () => Settings.AreaNames ? 1 : 0, i => Settings.AreaNames = i == 1),
             Choice("Knight Marker", "Whether the marker needs the Wayward Compass charm", new[] { "Always", "With Compass" },
                 () => Settings.MarkerNeedsCompass ? 1 : 0, i => Settings.MarkerNeedsCompass = i == 1),
             Choice("Show / Hide Key", "Keyboard key that switches the minimap on and off", Keys,

@@ -55,6 +55,7 @@ namespace CornifersCorner
         {
             if (!Enum.TryParse(settings.ToggleKey, true, out toggleKey)) toggleKey = KeyCode.None;
             view.orthographicSize = BaseViewHeight / 2f * 100f / Mathf.Clamp(settings.ZoomPercent, 25, 400);
+            nextRefresh = 0f;
             Layout();
         }
 
@@ -208,8 +209,8 @@ namespace CornifersCorner
             {
                 if (!wasShown || Time.unscaledTime >= nextRefresh)
                 {
-                    map.Refresh(gm.playerData);
-                    nextRefresh = Time.unscaledTime + RefreshInterval;
+                    bool settled = map.Refresh(gm.playerData, settings.AreaNames, TextScale());
+                    nextRefresh = Time.unscaledTime + (settled ? RefreshInterval : 0.05f);
                 }
                 Follow(gm);
                 if (laidOutFor.x != Screen.width || laidOutFor.y != Screen.height
@@ -221,6 +222,19 @@ namespace CornifersCorner
             // Going away is instant, so the panel never lies over a menu; coming back is a short fade.
             group.alpha = show ? Mathf.MoveTowards(group.alpha, target, Time.unscaledDeltaTime * FadeSpeed) : 0f;
             view.enabled = show;
+        }
+
+        internal bool PlainText; // test switch: names at the size they have on the map
+
+        /// <summary>
+        /// Keeps names at about the size they have at the default settings, however far the map is
+        /// zoomed: legible when far out, not overwhelming when close.
+        /// </summary>
+        private float TextScale()
+        {
+            if (PlainText) return 1f;
+            float pixelsPerUnit = texture.height / (view.orthographicSize * 2f);
+            return Mathf.Clamp(Screen.height * 0.28f / BaseViewHeight / pixelsPerUnit, 0.6f, 2f);
         }
 
         internal void Toggle() => settings.Enabled = !settings.Enabled;

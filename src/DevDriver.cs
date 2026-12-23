@@ -31,11 +31,20 @@ namespace CornifersCorner
             if (outDir == "") outDir = Path.Combine(Application.persistentDataPath, "CornifersCornerDev");
             Directory.CreateDirectory(outDir);
             Application.runInBackground = true;
+            Application.logMessageReceived += QuitOnOwnError;
             StartCoroutine(Run());
             StartCoroutine(Watchdog());
         }
 
         private void Update() => AudioListener.volume = 0f;
+
+        /// <summary>An exception ends the test coroutine; do not sit there until the time limit.</summary>
+        private static void QuitOnOwnError(string message, string stack, LogType type)
+        {
+            if (type != LogType.Exception || !stack.Contains(nameof(DevDriver))) return;
+            Log("test driver failed, quitting: " + message);
+            Application.Quit();
+        }
 
         private IEnumerator Watchdog()
         {
@@ -53,6 +62,7 @@ namespace CornifersCorner
             yield return Shot("menu");
 
             if (Env("CORNIFER_DEV_STRIP") != "") ModHooks.AfterSavegameLoadHook += StripMaps;
+            if (Env("CORNIFER_DEV_GRUBS") != "") ModHooks.AfterSavegameLoadHook += SetGrubs;
             Log("loading slot " + Slot);
             GameManager.instance.LoadGameFromUI(Slot);
             yield return WaitForPlay();
@@ -67,6 +77,7 @@ namespace CornifersCorner
 
             string[] way = Env("CORNIFER_DEV_DOOR").Split(new[] { '>' }, 2);
             if (way.Length == 2) yield return UseDoor(way[0], way[1]);
+            if (Env("CORNIFER_DEV_NAMES") != "") yield return TryNames();
             if (Env("CORNIFER_DEV_RELOAD") != "") yield return Reload();
             if (Env("CORNIFER_DEV_MENU") != "") yield return TryMenu();
 
@@ -81,7 +92,18 @@ namespace CornifersCorner
             pd.scenesMapped = pd.scenesMapped.Where((scene, i) => i % 2 == 0).ToList();
             pd.mapCity = false;
             pd.hasPinBench = false;
-            Log("stripped: every other mapped room, the City map and the bench pins");
+            pd.hasKingsBrand = false;
+            Log("stripped: every other mapped room, the City map, the bench pins and the King's Brand");
+        }
+
+        /// <summary>Grub map owned ("map") or not ("nomap"), with every second grub freed; in memory only.</summary>
+        private static void SetGrubs(SaveGameData data)
+        {
+            PlayerData pd = data.playerData;
+            Log($"save: hasPinGrub {pd.hasPinGrub}, {pd.scenesGrubRescued.Count} grub scenes freed");
+            pd.hasPinGrub = Env("CORNIFER_DEV_GRUBS") == "map";
+            pd.scenesGrubRescued = pd.scenesGrubRescued.Where((scene, i) => i % 2 == 0).ToList();
+            Log($"set: hasPinGrub {pd.hasPinGrub}, {pd.scenesGrubRescued.Count} grub scenes freed");
         }
 
         /// <summary>Goes through a door the way the game does, so the map learns which door it was.</summary>
@@ -121,6 +143,29 @@ namespace CornifersCorner
             yield return Shot("play_again");
         }
 
+        /// <summary>Area names at the far and near zooms, with and without the steady text size.</summary>
+        private IEnumerator TryNames()
+        {
+            Settings settings = CornifersCornerMod.Instance.Settings;
+            int zoom = settings.ZoomPercent;
+            foreach (int z in new[] { 50, 65, 80, 100, 200 })
+                foreach (bool plain in new[] { true, false })
+                {
+                    if (plain && z != 50 && z != 200) continue;
+                    settings.ZoomPercent = z;
+                    Minimap.PlainText = plain;
+                    Minimap.ApplySettings();
+                    yield return new WaitForSecondsRealtime(1.5f);
+                    yield return Shot($"names_zoom{z}{(plain ? "_plain" : "")}");
+                }
+            settings.ZoomPercent = zoom;
+            settings.AreaNames = false;
+            Minimap.ApplySettings();
+            yield return new WaitForSecondsRealtime(1.2f);
+            yield return Shot("names_off");
+            settings.AreaNames = true;
+        }
+
         /// <summary>Works every option through the menu's own handlers, then shows the settings screen.</summary>
         private IEnumerator TryMenu()
         {
@@ -138,7 +183,7 @@ namespace CornifersCorner
             Set(2, entries[2].Values.Length - 1);
             Set(3, 0);
             PlayerData.instance.SetBool("equippedCharm_2", false);
-            Set(4, 1);
+            Set(5, 1);
             yield return new WaitForSecondsRealtime(1.5f);
             Report();
             yield return Shot("small_near_faint_no_marker");
@@ -212,6 +257,8 @@ namespace CornifersCorner
             yield return new WaitForSecondsRealtime(2.5f);
             Report();
             yield return Shot("worldmap");
+            GameManager.instance.gameMap.GetComponent<GameMap>().WorldMap();
+            yield return new WaitForSecondsRealtime(1f);
             CompareRooms();
             GameManager.instance.inventoryFSM.SendEvent("INVENTORY CANCEL");
             yield return new WaitForSecondsRealtime(2f);
@@ -232,11 +279,35 @@ namespace CornifersCorner
         {
             GameMap map = GameManager.instance.gameMap.GetComponent<GameMap>();
             map.WorldMap();
-            Minimap.Map.Refresh(PlayerData.instance);
-            int rooms = 0, shown = 0, pins = 0, wrong = 0;
+            Minimap.Map.Refresh(PlayerData.instance, true, 1f);
+            int rooms = 0, shown = 0, pins = 0, wrong = 0, labels = 0, labelsShown = 0, grubs = 0, grubsShown = 0;
             foreach (MapReplica.Area area in Minimap.Map.Areas)
             {
                 if (area.Source.activeSelf != area.Copy.activeSelf) { wrong++; Log("area differs: " + area.Source.name); }
+                foreach (MapReplica.Label label in area.Labels)
+                {
+                    labels++;
+                    var theirs = label.Source.GetComponent<TMProOld.TextMeshPro>();
+                    var ours = label.Copy.GetComponent<TMProOld.TextMeshPro>();
+                    bool on = label.Source.gameObject.activeInHierarchy && label.Source.GetComponent<MeshRenderer>().enabled;
+                    if (on) labelsShown++;
+                    if (on != label.Copy.activeInHierarchy) { wrong++; Log($"label differs: {area.Source.name}/{label.Owner.name}/{label.Source.name} game={on} text={theirs.text}"); }
+                    if (!on) continue;
+                    Vector3 at = map.transform.InverseTransformPoint(label.Source.position), mine = label.Copy.transform.position;
+                    if (theirs.text != ours.text || theirs.font != ours.font || theirs.color != ours.color || theirs.fontSize != ours.fontSize || ((Vector2)(at - mine)).magnitude > 0.01f)
+                    { wrong++; Log($"label looks different: {theirs.text}/{ours.text} {theirs.font.name}/{ours.font.name} {theirs.color}/{ours.color} {theirs.fontSize}/{ours.fontSize} {at:F2}/{mine:F2}"); }
+                    Log($"label {ours.text.Replace("\n", " ")} at {mine:F2} size {ours.bounds.size:F2} in {label.Owner.name}");
+                }
+                foreach (MapReplica.GrubMarker grub in area.Grubs)
+                {
+                    grubs++;
+                    bool on = grub.Source.activeInHierarchy && grub.Source.GetComponent<SpriteRenderer>().enabled;
+                    if (on) grubsShown++;
+                    Vector3 at = map.transform.InverseTransformPoint(grub.Source.transform.position);
+                    if (on != grub.Copy.activeInHierarchy || ((Vector2)(at - grub.Copy.transform.position)).magnitude > 0.01f)
+                    { wrong++; Log($"grub differs: {grub.Scene} game={on} {at:F2}/{grub.Copy.transform.position:F2}"); }
+                    if (on) Log($"grub {grub.Scene} at {at:F2}");
+                }
                 foreach (MapReplica.Room room in area.Rooms)
                 {
                     rooms++;
@@ -254,7 +325,7 @@ namespace CornifersCorner
                     }
                 }
             }
-            Log($"compared {rooms} rooms ({shown} shown) and {pins} pins with the game's map, {wrong} differences");
+            Log($"compared {rooms} rooms ({shown} shown) and {pins} pins, {labels} names ({labelsShown} shown), {grubs} grub pins ({grubsShown} shown) with the game's map, {wrong} differences");
         }
 
         private static MinimapController Minimap => CornifersCornerMod.Instance.Minimap;
@@ -272,7 +343,7 @@ namespace CornifersCorner
 
         private static IEnumerator WaitForPlay()
         {
-            float until = Time.realtimeSinceStartup + 120f;
+            float until = Time.realtimeSinceStartup + 60f;
             while (Time.realtimeSinceStartup < until)
             {
                 var gm = GameManager.instance;
@@ -281,7 +352,8 @@ namespace CornifersCorner
                     yield break;
                 yield return null;
             }
-            Log("gave up waiting for gameplay, state " + GameManager.instance.gameState);
+            Log("gave up waiting for gameplay, quitting; state " + GameManager.instance.gameState);
+            Application.Quit();
         }
 
         private IEnumerator Shot(string name)
@@ -315,7 +387,7 @@ namespace CornifersCorner
                 if (path.IndexOf("map", StringComparison.OrdinalIgnoreCase) < 0 && !path.EndsWith("Inventory")
                     && fsm.FsmName.IndexOf("map", StringComparison.OrdinalIgnoreCase) < 0) continue;
                 if (map != null && fsm.transform.IsChildOf(map.transform) && fsm.transform != map.transform
-                    && !fsm.name.StartsWith("pin", StringComparison.OrdinalIgnoreCase) && fsm.FsmName != "map_altsprite") continue;
+                    && !fsm.name.StartsWith("pin", StringComparison.OrdinalIgnoreCase) && fsm.FsmName != "map_altsprite" && fsm.name.IndexOf("Name") < 0 && !fsm.name.StartsWith("Grub")) continue;
                 sb.AppendLine($"#### {path} :: {fsm.FsmName} state={fsm.ActiveStateName} active={fsm.gameObject.activeInHierarchy}");
                 foreach (NamedVariable v in fsm.FsmVariables.GetAllNamedVariables())
                     sb.AppendLine($"  var {v.Name} = {v}");
