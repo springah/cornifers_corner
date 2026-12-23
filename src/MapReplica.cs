@@ -65,9 +65,18 @@ namespace CornifersCorner
             public string Scene;
         }
 
+        /// <summary>The markers of one colour, which the player buys and places on the map.</summary>
+        internal class MarkerSet
+        {
+            public string Placed; // name of the list of positions in the save data
+            public GameObject[] Source;
+            public GameObject[] Copies; // holders; the animated marker hangs inside
+        }
+
         public readonly GameMap Source;
         public readonly GameObject Root;
         public readonly List<Area> Areas = new List<Area>();
+        public readonly List<MarkerSet> Markers = new List<MarkerSet>();
 
         private readonly Dictionary<string, Area> areaByZone = new Dictionary<string, Area>();
         private readonly Dictionary<string, Room> roomByScene = new Dictionary<string, Room>();
@@ -98,6 +107,11 @@ namespace CornifersCorner
             AddArea(source.areaRestingGrounds, "mapRestingGrounds", "RESTING_GROUNDS");
             AddArea(source.areaDirtmouth, null, "TOWN", "KINGS_PASS");
             AddArea(source.areaWaterways, "mapWaterways", "WATERWAYS", "GODSEEKER_WASTE");
+
+            AddMarkers(source.mapMarkersBlue, "placedMarkers_b");
+            AddMarkers(source.mapMarkersRed, "placedMarkers_r");
+            AddMarkers(source.mapMarkersYellow, "placedMarkers_y");
+            AddMarkers(source.mapMarkersWhite, "placedMarkers_w");
 
             marker = CopyIcon(source.compassIcon);
             shade = CopyIcon(source.shadeMarker);
@@ -163,6 +177,27 @@ namespace CornifersCorner
             if (source.GetComponentInChildren<SetTextMeshProGameText>(true) == null) return;
             GameObject between = Child(source, parent);
             foreach (Transform child in source) AddLabels(area, child, owner, between.transform);
+        }
+
+        private void AddMarkers(GameObject[] source, string placed)
+        {
+            if (source == null || source.Length == 0) return;
+            GameObject group = Child(source[0].transform.parent, Root.transform);
+            var set = new MarkerSet { Placed = placed, Source = source, Copies = new GameObject[source.Length] };
+            for (int i = 0; i < source.Length; i++)
+            {
+                var holder = new GameObject(source[i].name) { layer = layer };
+                holder.transform.SetParent(group.transform, false);
+                holder.SetActive(false);
+                GameObject copy = CopyWhole(source[i], holder.transform);
+                copy.transform.localPosition = Vector3.zero;
+                // This part is how the map screen finds the marker under its cursor; a second one
+                // would get in the way of removing the real marker.
+                foreach (InvMarker target in copy.GetComponentsInChildren<InvMarker>(true)) Object.DestroyImmediate(target.gameObject);
+                copy.SetActive(true);
+                set.Copies[i] = holder;
+            }
+            Markers.Add(set);
         }
 
         private void AddGrub(Area area, GrubPin source)
@@ -328,6 +363,17 @@ namespace CornifersCorner
                         bool unpaid = pin.PaidBool != null && !pd.GetBool(pin.PaidBool);
                         pin.Renderer.color = unpaid ? Color.gray : Color.white;
                     }
+                }
+            }
+
+            foreach (MarkerSet set in Markers)
+            {
+                var placed = pd.GetVariable<List<Vector3>>(set.Placed);
+                for (int i = 0; i < set.Copies.Length; i++)
+                {
+                    bool used = placed != null && i < placed.Count;
+                    if (used) set.Copies[i].transform.localPosition = placed[i];
+                    set.Copies[i].SetActive(used);
                 }
             }
 

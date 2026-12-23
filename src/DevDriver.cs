@@ -62,6 +62,7 @@ namespace CornifersCorner
             yield return Shot("menu");
 
             if (Env("CORNIFER_DEV_STRIP") != "") ModHooks.AfterSavegameLoadHook += StripMaps;
+            if (Env("CORNIFER_DEV_MARKERS") != "") ModHooks.AfterSavegameLoadHook += SetMarkers;
             if (Env("CORNIFER_DEV_GRUBS") != "") ModHooks.AfterSavegameLoadHook += SetGrubs;
             Log("loading slot " + Slot);
             GameManager.instance.LoadGameFromUI(Slot);
@@ -104,6 +105,59 @@ namespace CornifersCorner
             pd.hasPinGrub = Env("CORNIFER_DEV_GRUBS") == "map";
             pd.scenesGrubRescued = pd.scenesGrubRescued.Where((scene, i) => i % 2 == 0).ToList();
             Log($"set: hasPinGrub {pd.hasPinGrub}, {pd.scenesGrubRescued.Count} grub scenes freed");
+        }
+
+        /// <summary>A few own markers ("place") or none at all ("none"); in memory only.</summary>
+        private static void SetMarkers(SaveGameData data)
+        {
+            PlayerData pd = data.playerData;
+            Log($"save: hasMarker {pd.hasMarker}, placed b{pd.placedMarkers_b.Count} r{pd.placedMarkers_r.Count} y{pd.placedMarkers_y.Count} w{pd.placedMarkers_w.Count}");
+            bool place = Env("CORNIFER_DEV_MARKERS") == "place";
+            pd.hasMarker = pd.hasMarker_b = pd.hasMarker_r = pd.hasMarker_y = pd.hasMarker_w = place;
+            pd.placedMarkers_b.Clear();
+            pd.placedMarkers_r.Clear();
+            pd.placedMarkers_y.Clear();
+            pd.placedMarkers_w.Clear();
+            if (!place) return;
+            // The first of each colour is near the save's bench, the second in the Crossroads.
+            pd.placedMarkers_b.AddRange(new[] { new Vector3(3f, -9.6f), new Vector3(-2.7f, 5.2f) });
+            pd.placedMarkers_r.AddRange(new[] { new Vector3(4f, -9.6f), new Vector3(-0.6f, 5.9f) });
+            pd.placedMarkers_y.AddRange(new[] { new Vector3(5f, -9.6f), new Vector3(-3.2f, 6.6f) });
+            pd.placedMarkers_w.AddRange(new[] { new Vector3(5.4f, -8.4f), new Vector3(0.1f, 4.7f) });
+        }
+
+        /// <summary>What the marker screen does to the save data when one is taken away, one moved and one added.</summary>
+        private static void ChangeMarkers()
+        {
+            PlayerData pd = PlayerData.instance;
+            pd.placedMarkers_b.RemoveAt(0);
+            pd.placedMarkers_r[0] = new Vector3(3.4f, -8f);
+            pd.placedMarkers_y.Add(new Vector3(2.6f, -8.4f));
+            GameManager.instance.gameMap.GetComponent<GameMap>().SetupMapMarkers();
+            Log("markers changed with the map open: a blue one removed, a red one moved, a third yellow one placed");
+        }
+
+        /// <summary>The player's markers on the open game map, or in the save data once it is closed, against ours.</summary>
+        private static void CompareMarkers(bool gameMapOpen)
+        {
+            int all = 0, shown = 0, wrong = 0;
+            foreach (MapReplica.MarkerSet set in Minimap.Map.Markers)
+            {
+                List<Vector3> placed = PlayerData.instance.GetVariable<List<Vector3>>(set.Placed);
+                for (int i = 0; i < set.Copies.Length; i++)
+                {
+                    all++;
+                    bool on = gameMapOpen ? set.Source[i].activeInHierarchy : i < placed.Count;
+                    Vector2 at = gameMapOpen ? set.Source[i].transform.localPosition : on ? placed[i] : Vector3.zero;
+                    GameObject copy = set.Copies[i];
+                    if (on) shown++;
+                    if (on != copy.activeInHierarchy
+                        || on && (((Vector2)copy.transform.localPosition - at).magnitude > 0.001f
+                            || copy.GetComponentInChildren<SpriteRenderer>().sprite != set.Source[i].GetComponent<SpriteRenderer>().sprite))
+                    { wrong++; Log($"marker differs: {set.Placed} {i} game={on} {at:F2} ours={copy.activeInHierarchy} {(Vector2)copy.transform.localPosition:F2}"); }
+                }
+            }
+            Log($"compared {all} player markers ({shown} placed) with the {(gameMapOpen ? "open game map" : "save data")}, {wrong} differences");
         }
 
         /// <summary>Goes through a door the way the game does, so the map learns which door it was.</summary>
@@ -260,9 +314,12 @@ namespace CornifersCorner
             GameManager.instance.gameMap.GetComponent<GameMap>().WorldMap();
             yield return new WaitForSecondsRealtime(1f);
             CompareRooms();
+            CompareMarkers(true);
+            if (Env("CORNIFER_DEV_MARKERS") == "place") ChangeMarkers();
             GameManager.instance.inventoryFSM.SendEvent("INVENTORY CANCEL");
             yield return new WaitForSecondsRealtime(2f);
             Report();
+            CompareMarkers(false);
             yield return Shot("closed");
 
             yield return GameManager.instance.PauseGameToggle();
